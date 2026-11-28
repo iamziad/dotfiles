@@ -242,34 +242,15 @@
                       :weight 'bold
                       :inherit nil))
 
-(use-package minibuffer
-  :ensure nil
-  :demand t
-  :custom
-  (completions-detailed t)
-  (completions-format 'one-column)
-  (completions-max-height 10)
-  (completion-ignore-case t)
-  (completion-show-help nil)
-  (completion-auto-help nil)
-  (completion-auto-select t)
-  (enable-recursive-minibuffers t)
-  (minibuffer-visible-completions t)
-  (completion-eager-update t)
-  :bind
-  (:map completion-in-region-mode-map
-        ("C-i" . minibuffer-choose-completion)
-        ("C-n" . minibuffer-next-completion)
-        ("C-p" . minibuffer-previous-completion)))
-
 (use-package orderless
   :ensure t
-  :demand t
   :custom
   (completion-styles '(orderless basic))
   (completion-category-defaults nil)
-  (completion-category-overrides
-   '((file (styles partial-completion orderless)))))
+  (completion-category-overrides '((file (styles partial-completion))))
+  (completion-pcm-leading-wildcard t))
+
+(use-package consult)
 
 (use-package yasnippet
   :ensure t
@@ -333,9 +314,11 @@
   :hook (prog-mode . whitespace-mode)
   :custom
   (whitespace-style
-   '(face tabs trailing space-before-tab newline indentation empty space-after-tab tab-mark))
-  :config
-  (add-hook 'before-save-hook #'delete-trailing-whitespace))
+   '(face tabs trailing space-before-tab newline indentation empty space-after-tab tab-mark)))
+
+(use-package ws-butler
+  :ensure t
+  :hook (prog-mode . ws-butler-mode))
 
 (use-package smart-hungry-delete
   :ensure t
@@ -355,6 +338,11 @@
          ("C-c m a" . mc/mark-all-like-this)
          ("C-c m d" . mc/mark-all-dwim))
   :config (setq mc/always-run-for-all t))
+
+(use-package move-text
+  :ensure t
+  :bind (("M-[" . move-text-up)
+         ("M-]" . move-text-down)))
 
 (use-package jinx
   :ensure t
@@ -548,71 +536,51 @@ other lines is left untouched."
   (vc-follow-symlinks t)
   (vc-git-print-log-follow t))
 
-(defun my/magit-status ()
-  "Open `magit-status' and jump to current file if visiting one in a Git repo."
-  (interactive)
-  (let* ((root (and buffer-file-name
-                    (locate-dominating-file buffer-file-name ".git")))
-         (buffer-file-path (and root (file-relative-name buffer-file-name root))))
-    (if (not buffer-file-path)
-        (call-interactively #'magit-status)
-      (let ((section-ident `((file . ,buffer-file-path) (unstaged) (status))))
-        (call-interactively #'magit-status)
-        (delete-other-windows)
-        (goto-char (point-min))
-        (cl-loop until (when (equal section-ident (magit-section-ident (magit-current-section)))
-                         (magit-section-show (magit-current-section))
-                         (recenter)
-                         t)
-                 do (condition-case nil
-                        (magit-section-forward)
-                      (error (cl-return (magit-status-goto-initial-section-1)))))))))
-
-(defun my/magit-save-buffer-show-status ()
-  "Save buffer and show its changes in `magit-status'."
-  (interactive)
-  (save-buffer)
-  (my/magit-status))
-
 (use-package magit
   :ensure t
   :defer t
   :custom
   (magit-display-buffer-function #'magit-display-buffer-same-window-except-diff-v1)
   (magit-save-repository-buffers 'dontask)
-  :bind (("C-x g s" . my/magit-save-buffer-show-status)
-         ("C-x g S" . magit-status)
-         ("C-x g c" . my/magit-clone-gh))
+  :bind (("C-c g s" . my/magit-save-buffer-show-status)
+         ("C-c g S" . magit-status))
   :config
   (keymap-set magit-mode-map "." #'magit-diff-toggle-refine-hunk)
 
-  (defun my/github-user-repos ()
-    "Return alist of (NAME . SSH-URL), or nil if `gh' is missing or fails."
-    (when (executable-find "gh")
-      (with-temp-buffer
-        (when (zerop (call-process "gh" nil t nil
-                                   "repo" "list" "--limit" "100"
-                                   "--json" "name,sshUrl"
-                                   "--jq" ".[] | [.name, .sshUrl] | @tsv"))
-          (mapcar (lambda (line)
-                    (pcase-let ((`(,name ,url) (split-string line "\t" t)))
-                      (cons name url)))
-                  (split-string (buffer-string) "\n" t))))))
-
-  (defun my/magit-clone-gh ()
-    "Clone from your GitHub repo list, falling back to `magit-clone'."
+  (defun git ()
     (interactive)
-    (if-let* ((repos (my/github-user-repos)))
-        (let* ((choice (completing-read "GitHub repo: " repos nil t))
-               (url (cdr (assoc choice repos)))
-               (dir (read-directory-name "Destination: " "~/Projects/")))
-          (magit-clone-regular url dir nil))
-      (call-interactively #'magit-clone))))
+    (call-interactively 'magit-git-command-topdir))
+
+  (defun my/magit-status ()
+    "Open `magit-status' and jump to current file if visiting one in a Git repo."
+    (interactive)
+    (let* ((root (and buffer-file-name
+                      (locate-dominating-file buffer-file-name ".git")))
+           (buffer-file-path (and root (file-relative-name buffer-file-name root))))
+      (if (not buffer-file-path)
+          (call-interactively #'magit-status)
+        (let ((section-ident `((file . ,buffer-file-path) (unstaged) (status))))
+          (call-interactively #'magit-status)
+          (delete-other-windows)
+          (goto-char (point-min))
+          (cl-loop until (when (equal section-ident (magit-section-ident (magit-current-section)))
+                           (magit-section-show (magit-current-section))
+                           (recenter)
+                           t)
+                   do (condition-case nil
+                          (magit-section-forward)
+                        (error (cl-return (magit-status-goto-initial-section-1)))))))))
+
+  (defun my/magit-save-buffer-show-status ()
+    "Save buffer and show its changes in `magit-status'."
+    (interactive)
+    (save-buffer)
+    (my/magit-status)))
 
 (use-package what-the-commit
   :ensure t
   :defer t
-  :bind ("C-x g i" . what-the-commit-insert))
+  :bind ("C-c g i" . what-the-commit-insert))
 
 
 ;;; Terminal
@@ -958,3 +926,11 @@ other lines is left untouched."
   :hook (sql-mode . sqlup-mode)
   :bind (:map sql-mode-map
               ("C-c q u" . sqlup-capitalize-keywords-in-region)))
+
+(use-package spacemacs-theme
+  :defer t
+  :ensure t)
+
+(use-package solarized-theme
+  :defer t
+  :ensure t)
