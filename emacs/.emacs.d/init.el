@@ -1,5 +1,6 @@
 ;; -*- lexical-binding: t; -*-
 
+
 ;;; Packages
 
 (require 'package)
@@ -12,8 +13,6 @@
       '(("gnu" . 10) ("nongnu" . 5) ("melpa" . 0)))
 
 (package-initialize)
-(unless package-archive-contents
-  (package-refresh-contents))
 
 (require 'use-package)
 (setq use-package-always-ensure t)
@@ -25,6 +24,7 @@
         (no-littering-expand-etc-file-name "custom.el"))
   (load custom-file t t))
 
+
 ;;; Core
 
 (use-package emacs
@@ -54,7 +54,8 @@
   (("C-,"     . duplicate-dwim)
    ("C-c C-f" . find-file-other-window)
    ("C-c k"   . kill-buffer-and-window)
-   ("C-<tab>" . mode-line-other-buffer))
+   ("C-<tab>" . mode-line-other-buffer)
+   ("C-`"     . mode-line-other-buffer))
   :custom
   (mode-line-collapse-minor-modes
    '(not flymake-mode eglot--managed-mode defining-kbd-macro))
@@ -75,9 +76,11 @@
   (scroll-margin 5)
   (scroll-conservatively 101)
   (save-interprogram-paste-before-kill t)
-  (enable-recursive-minibuffers t)
   (switch-to-buffer-obey-display-actions t)
   :config
+  (setq backup-directory-alist
+        `(("." . ,(expand-file-name "backups/" user-emacs-directory))))
+
   (setq-default indent-tabs-mode nil
                 tab-width 4
                 sentence-end-double-space nil
@@ -95,6 +98,7 @@
   (savehist-mode 1)
   (recentf-mode 1)
   (winner-mode 1)
+  (desktop-save-mode 1)
   (repeat-mode 1))
 
 (use-package autorevert
@@ -109,14 +113,15 @@
 (use-package which-key
   :ensure nil
   :hook (after-init-hook . which-key-mode)
+  :custom
+  (which-key-separator " ")
+  (which-key-prefix-prefix "… ")
+  (which-key-max-display-columns 3)
+  (which-key-idle-delay 0.5)
+  (which-key-idle-secondary-delay 0.25)
+  (which-key-add-column-padding 1)
+  (which-key-max-description-length 40)
   :config
-  (setq which-key-separator " "
-        which-key-prefix-prefix "… "
-        which-key-max-display-columns 3
-        which-key-idle-delay 0.5
-        which-key-idle-secondary-delay 0.25
-        which-key-add-column-padding 1
-        which-key-max-description-length 40)
   (which-key-add-key-based-replacements
     "C-c" "mode-and-user"
     "C-x p" "projects"
@@ -133,7 +138,7 @@
                 ("\\.classpath\\'"    . nxml-mode))
               auto-mode-alist))
 
-
+
 ;;; Appearance
 
 (use-package display-line-numbers
@@ -184,6 +189,7 @@
                          (error-message-string err))))))))
 
 (defun my/switch-theme ()
+  "Interactively switch themes in a loop until `C-g'."
   (interactive)
   (let ((themes (mapcar #'symbol-name (custom-available-themes))))
     (while t
@@ -203,7 +209,7 @@
               (when (derived-mode-p 'prog-mode 'conf-mode)
                 (display-line-numbers-mode 1)))))
 
-
+
 ;;; Completion
 
 (use-package icomplete
@@ -215,23 +221,23 @@
               ("C-v" . icomplete-vertical-toggle)
               ("RET" . icomplete-force-complete-and-exit)
               ("C-j" . exit-minibuffer))
-  :hook
-  (after-init . icomplete-mode)
+  :hook (after-init . icomplete-mode)
+  :custom
+  (icomplete-delay-completions-threshold 0)
+  (icomplete-compute-delay 0)
+  (icomplete-show-matches-on-no-input t)
+  (icomplete-hide-common-prefix nil)
+  (icomplete-prospects-height 1)
+  (icomplete-separator " | ")
+  (icomplete-with-completion-tables t)
+  (icomplete-in-buffer nil)
+  (icomplete-max-delay-chars 0)
+  (icomplete-scroll t)
+  (icomplete-vertical-in-buffer-adjust-list t)
+  (icomplete-vertical-render-prefix-indicator t)
   :config
-  (setq icomplete-delay-completions-threshold 0)
-  (setq icomplete-compute-delay 0)
-  (setq icomplete-show-matches-on-no-input t)
-  (setq icomplete-hide-common-prefix nil)
-  (setq icomplete-prospects-height 1)
-  (setq icomplete-separator " | ")
-  (setq icomplete-with-completion-tables t)
-  (setq icomplete-in-buffer nil)
-  (setq icomplete-max-delay-chars 0)
-  (setq icomplete-scroll t)
-  (setq icomplete-vertical-in-buffer-adjust-list t)
-  (setq icomplete-vertical-render-prefix-indicator t)
   (set-face-attribute 'icomplete-first-match nil
-                      :background 'nil
+                      :background 'unspecified
                       :foreground "#fabd2f"
                       :weight 'bold
                       :inherit nil))
@@ -273,25 +279,26 @@
 (use-package company
   :hook ((prog-mode text-mode) . company-mode)
   :bind (:map company-mode-map
-              ("M-<tab>"   . company-complete-selection)
+              ("M-<tab>" . company-complete-selection)
               ("<tab>"   . company-indent-or-complete-common)
               :map company-active-map
               ("<tab>"   . company-complete-selection))
   :init
   (setq tab-always-indent 'complete)
+  :custom
+  (company-idle-delay nil)
+  (company-minimum-prefix-length 1)
+  (company-tooltip-align-annotations t)
+  (completion-ignore-case t)
+  (company-transformers '(company-sort-prefer-same-case-prefix
+                          company-sort-by-occurrence))
+  (company-frontends '(company-pseudo-tooltip-frontend
+                       company-preview-if-just-one-frontend))
+  (company-backends '((company-capf :with company-yasnippet)
+                      (company-files :with company-yasnippet)
+                      (company-dabbrev-code company-keywords :with company-yasnippet)
+                      (company-dabbrev :with company-yasnippet)))
   :config
-  (setq company-idle-delay nil
-        company-minimum-prefix-length 1
-        company-tooltip-align-annotations t
-        completion-ignore-case t
-        company-transformers '(company-sort-prefer-same-case-prefix
-                               company-sort-by-occurrence)
-        company-frontends '(company-pseudo-tooltip-frontend
-                            company-preview-if-just-one-frontend)
-        company-backends '((company-capf :with company-yasnippet)
-                           (company-files :with company-yasnippet)
-                           (company-dabbrev-code company-keywords :with company-yasnippet)
-                           (company-dabbrev :with company-yasnippet)))
   (define-advice company-show-doc-buffer (:around (&rest args) prot)
     (let ((help-window-select nil)
           (display-buffer-alist nil)
@@ -301,8 +308,61 @@
              (post-command-select-window . nil))))
       (apply args))))
 
+(use-package company-posframe
+  :ensure t
+  :after company
+  :config
+  (company-posframe-mode 1))
 
+
 ;;; Editing
+
+(defun my/prog-mode-setup ()
+  "Common setup for programming modes."
+  (subword-mode 1)
+  (hs-minor-mode 1)
+  (font-lock-add-keywords
+   nil '(("\\<\\(TODO\\|FIXME\\|HACK\\|XXX\\)\\>" 1 'warning prepend))))
+
+(add-hook 'prog-mode-hook #'my/prog-mode-setup)
+
+(use-package whitespace
+  :ensure nil
+  :hook (prog-mode . whitespace-mode)
+  :custom
+  (whitespace-style
+   '(face tabs trailing space-before-tab newline indentation empty space-after-tab tab-mark))
+  :config
+  (add-hook 'before-save-hook #'delete-trailing-whitespace))
+
+(use-package smart-hungry-delete
+  :ensure t
+  :bind (([remap backward-delete-char-untabify] . smart-hungry-delete-backward-char)
+         ([remap delete-backward-char]          . smart-hungry-delete-backward-char)
+         ([remap delete-char]                   . smart-hungry-delete-forward-char))
+  :init (smart-hungry-delete-add-default-hooks))
+
+(use-package expand-region
+  :ensure t
+  :bind ("C-=" . er/expand-region))
+
+(use-package multiple-cursors
+  :ensure t
+  :bind (("C->" . mc/mark-next-like-this)
+         ("C-<" . mc/mark-previous-like-this)
+         ("C-c m a" . mc/mark-all-like-this)
+         ("C-c m d" . mc/mark-all-dwim))
+  :config (setq mc/always-run-for-all t))
+
+(use-package jinx
+  :ensure t
+  :hook (emacs-startup . global-jinx-mode)
+  :bind ("M-$" . jinx-correct)
+  :custom (jinx-languages "en_US ar"))
+
+(use-package nocomments-mode
+  :ensure t
+  :defer t)
 
 (defun my/move-beginning-of-line ()
   "Go to indentation; if already there, go to the real beginning of line."
@@ -320,52 +380,39 @@
     (call-interactively #'goto-line)))
 (keymap-global-set "M-g M-g" #'my/goto-line)
 
-(use-package expand-region
-  :ensure t
-  :bind ("C-=" . er/expand-region))
+(defun my/remove-comments-in-region (beg end)
+  "Remove all comments between BEG and END, using the current mode's syntax.
+Lines that contain only a comment are deleted entirely; indentation of
+other lines is left untouched."
+  (interactive "r")
+  (save-excursion
+    (let ((end-marker (copy-marker end)))
+      (goto-char beg)
+      (while (and (< (point) end-marker)
+                  (comment-search-forward end-marker t))
+        (let ((cbeg (or (nth 8 (syntax-ppss)) (point))))
+          (goto-char cbeg)
+          (forward-comment 1)
+          (when (and (> (point) cbeg) (eq (char-before) ?\n))
+            (backward-char))
+          (delete-region cbeg (point))
+          (goto-char cbeg)
+          (if (save-excursion
+                (beginning-of-line)
+                (looking-at-p "[ \t]*$"))
+              (delete-region (line-beginning-position)
+                             (min (point-max) (1+ (line-end-position))))
+            (delete-horizontal-space t))))
+      (set-marker end-marker nil))))
 
-(use-package multiple-cursors
-  :ensure t
-  :bind (("C->" . mc/mark-next-like-this)
-         ("C-<" . mc/mark-previous-like-this)
-         ("C-c m a" . mc/mark-all-like-this)
-         ("C-c m d" . mc/mark-all-dwim))
-  :config (setq mc/always-run-for-all t))
-
-(use-package smart-hungry-delete
-  :ensure t
-  :bind (([remap backward-delete-char-untabify] . smart-hungry-delete-backward-char)
-         ([remap delete-backward-char]          . smart-hungry-delete-backward-char)
-         ([remap delete-char]                   . smart-hungry-delete-forward-char))
-  :init (smart-hungry-delete-add-default-hooks))
-
-(use-package whitespace
-  :ensure nil
-  :hook (prog-mode . whitespace-mode)
-  :custom
-  (whitespace-style
-   (quote
-    (face tabs trailing space-before-tab newline indentation empty space-after-tab tab-mark)))
-  :config
-  (add-hook 'before-save-hook #'delete-trailing-whitespace))
-
-(use-package jinx
-  :ensure t
-  :hook (emacs-startup . global-jinx-mode)
-  :bind
-  ("M-$" . jinx-correct)
-  :custom
-  (jinx-languages "en_US ar"))
-
-
+
 ;;; Windows
 
 (use-package window
   :ensure nil
   :custom
   (display-buffer-alist
-   '(
-     ((or . ((derived-mode . occur-mode)
+   '(((or . ((derived-mode . occur-mode)
              (derived-mode . grep-mode)
              (derived-mode . Buffer-menu-mode)
              (derived-mode . log-view-mode)
@@ -407,7 +454,7 @@
     "1" #'delete-other-windows)
   (keymap-global-set "C-c w" my/window-map))
 
-
+
 ;;; Files
 
 (use-package dired
@@ -427,33 +474,33 @@
   :ensure t)
 
 (defun my/sudo-edit ()
+  "Reopen current file with sudo via TRAMP."
   (interactive)
   (if buffer-file-name
       (find-alternate-file (concat "/sudo::" buffer-file-name))
     (user-error "Buffer is not visiting a file")))
 
-
+
 ;;; Search
 
 (use-package isearch
   :ensure nil
-  :hook
-  (isearch-mode . deactivate-mark)
-  :config
-  (setq isearch-lazy-count t)
-  (setq lazy-count-prefix-format "(%s/%s) ")
-  (setq lazy-count-suffix-format nil)
-  (setq isearch-allow-motion t)
-  (setq isearch-allow-scroll t)
-  (setq isearch-repeat-on-direction-change t)
-  (setq isearch-wrap-pause 'no-ding))
+  :hook (isearch-mode . deactivate-mark)
+  :custom
+  (isearch-lazy-count t)
+  (lazy-count-prefix-format "(%s/%s) ")
+  (lazy-count-suffix-format nil)
+  (isearch-allow-motion t)
+  (isearch-allow-scroll t)
+  (isearch-repeat-on-direction-change t)
+  (isearch-wrap-pause 'no-ding))
 
 (use-package xref
   :ensure nil
-  :config
-  (setq xref-search-program (if (executable-find "rg") 'ripgrep 'grep)))
+  :custom
+  (xref-search-program (if (executable-find "rg") 'ripgrep 'grep)))
 
-
+
 ;;; Project & Build
 
 (use-package project
@@ -479,19 +526,18 @@
   :config
   (add-hook 'compilation-filter-hook #'ansi-color-compilation-filter))
 
-
+
 ;;; Version Control
 
 (use-package diff
   :ensure nil
-  :config
-  (setq diff-font-lock-syntax nil))
+  :custom (diff-font-lock-syntax nil))
 
 (use-package ediff
   :ensure nil
-  :config
-  (setq ediff-split-window-function 'split-window-horizontally)
-  (setq ediff-window-setup-function 'ediff-setup-windows-plain))
+  :custom
+  (ediff-split-window-function 'split-window-horizontally)
+  (ediff-window-setup-function 'ediff-setup-windows-plain))
 
 (use-package vc
   :ensure nil
@@ -532,12 +578,41 @@
   :custom
   (magit-display-buffer-function #'magit-display-buffer-same-window-except-diff-v1)
   (magit-save-repository-buffers 'dontask)
-  :bind (("C-x g" . my/magit-save-buffer-show-status)
-         ("C-c g" . magit-status))
+  :bind (("C-x g s" . my/magit-save-buffer-show-status)
+         ("C-x g S" . magit-status)
+         ("C-x g c" . my/magit-clone-gh))
   :config
-  (keymap-set magit-mode-map "." #'magit-diff-toggle-refine-hunk))
+  (keymap-set magit-mode-map "." #'magit-diff-toggle-refine-hunk)
 
+  (defun my/github-user-repos ()
+    "Return alist of (NAME . SSH-URL), or nil if `gh' is missing or fails."
+    (when (executable-find "gh")
+      (with-temp-buffer
+        (when (zerop (call-process "gh" nil t nil
+                                   "repo" "list" "--limit" "100"
+                                   "--json" "name,sshUrl"
+                                   "--jq" ".[] | [.name, .sshUrl] | @tsv"))
+          (mapcar (lambda (line)
+                    (pcase-let ((`(,name ,url) (split-string line "\t" t)))
+                      (cons name url)))
+                  (split-string (buffer-string) "\n" t))))))
 
+  (defun my/magit-clone-gh ()
+    "Clone from your GitHub repo list, falling back to `magit-clone'."
+    (interactive)
+    (if-let* ((repos (my/github-user-repos)))
+        (let* ((choice (completing-read "GitHub repo: " repos nil t))
+               (url (cdr (assoc choice repos)))
+               (dir (read-directory-name "Destination: " "~/Projects/")))
+          (magit-clone-regular url dir nil))
+      (call-interactively #'magit-clone))))
+
+(use-package what-the-commit
+  :ensure t
+  :defer t
+  :bind ("C-x g i" . what-the-commit-insert))
+
+
 ;;; Terminal
 
 (use-package ghostel
@@ -565,7 +640,7 @@
   (add-to-list 'project-switch-commands '(ghostel-project-list-buffers "Ghostel buffers") t)
   (add-to-list 'project-kill-buffer-conditions '(derived-mode . ghostel-mode)))
 
-
+
 ;;; Org
 
 (use-package org
@@ -620,26 +695,18 @@
   :after org
   :custom (verb-json-use-mode 'json-ts-mode)
   :config
+  (setq org-use-property-inheritance t)
   (keymap-set org-mode-map "C-c C-r" verb-command-map)
   (keymap-set verb-response-body-mode-map "q"
               (lambda () (interactive) (quit-window t))))
 
-
+
 ;;; Development
-
-(add-hook 'prog-mode-hook
-          (lambda ()
-            (font-lock-add-keywords
-             nil '(("\\<\\(TODO\\|FIXME\\|HACK\\|XXX\\)\\>" 1 'warning prepend)))))
-
-(add-hook 'prog-mode-hook #'subword-mode)
-(add-hook 'prog-mode-hook #'hs-minor-mode)
 
 (use-package eldoc
   :ensure nil
   :custom
   (eldoc-help-at-pt t)
-  (eldoc-echo-area-use-multiline-p nil)
   (eldoc-echo-area-prefer-doc-buffer t)
   (eldoc-documentation-strategy 'eldoc-documentation-compose)
   :init (global-eldoc-mode 1))
@@ -656,8 +723,7 @@
 
 (use-package flymake
   :ensure nil
-  :hook ((prog-mode . flymake-mode)
-         (prog-mode . repeat-mode))
+  :hook (prog-mode . flymake-mode)
   :bind (:map flymake-mode-map
               ("C-c 1 n" . flymake-goto-next-error)
               ("C-c 1 p" . flymake-goto-prev-error)
@@ -714,8 +780,7 @@
   :custom
   (eldoc-box-max-pixel-width 600)
   (eldoc-box-max-pixel-height 400)
-  :bind
-  ("C-c l b" . eldoc-box-help-at-point))
+  :bind ("C-c l b" . eldoc-box-help-at-point))
 
 (use-package breadcrumb
   :vc (:url "https://github.com/joaotavora/breadcrumb.git" :rev :newest)
@@ -743,6 +808,7 @@
   :hook (markdown-mode . outline-minor-mode)
   :custom-face (markdown-code-face ((t (:inherit default)))))
 
+
 ;;; Emacs Lisp
 
 (defun my/elisp-imenu-setup ()
@@ -754,6 +820,7 @@
 
 (add-hook 'emacs-lisp-mode-hook #'my/elisp-imenu-setup)
 
+
 ;;; CC
 
 (defun my/mark-function-body ()
@@ -779,7 +846,7 @@
 
 (add-hook 'makefile-mode-hook (lambda () (setq-local indent-tabs-mode t)))
 
-
+
 ;;; Java
 
 (use-package java-kit
@@ -792,17 +859,18 @@
            (local-set-key (kbd "C-c t d") #'java-kit-debug-test)))
   :config
   (setopt java-kit-jdtls-jvm-arguments '("-Xmx4G" "-XX:+UseStringDeduplication"))
-  (let ((jar (expand-file-name
-              "var/dape/adapters/java-debug/com.microsoft.java.debug.plugin/target/com.microsoft.java.debug.plugin-0.53.2.jar"
-              user-emacs-directory)))
-    (when (file-exists-p jar)
-      (setopt java-kit-jdtls-bundles (list jar)))))
+  (let* ((pattern (expand-file-name
+                   "var/dape/adapters/java-debug/com.microsoft.java.debug.plugin/target/com.microsoft.java.debug.plugin-*.jar"
+                   user-emacs-directory))
+         (jars (file-expand-wildcards pattern)))
+    (when jars
+      (setopt java-kit-jdtls-bundles (last jars)))))
 
 (use-package jarchive
   :ensure t
   :hook (after-init . jarchive-setup))
 
-
+
 ;;; Web
 
 (let ((node-bin (expand-file-name "~/.local/share/fnm/aliases/default/bin")))
@@ -839,7 +907,7 @@
 
 (use-package sgml-mode
   :ensure nil
-  :hook ((sgml-mode web-mode js-ts-mode tsx-ts-mode) . sgml-electric-tag-pair-mode))
+  :hook ((sgml-mode web-mode js-ts-mode tsx-ts-mode nxml-mode) . sgml-electric-tag-pair-mode))
 
 (use-package rainbow-mode
   :hook ((css-mode css-ts-mode scss-mode web-mode html-ts-mode) . rainbow-mode))
@@ -865,8 +933,26 @@
 (use-package know-your-http-well
   :ensure t)
 
-
+
 ;;; AI
 
 (use-package agent-shell
   :ensure t)
+
+
+;;; XML
+
+(use-package nxml-mode
+  :ensure nil
+  :custom
+  (nxml-slash-auto-complete-flag t)
+  (nxml-auto-insert-xml-declaration-flag t))
+
+
+;;; SQL
+
+(use-package sqlup-mode
+  :ensure t
+  :hook (sql-mode . sqlup-mode)
+  :bind (:map sql-mode-map
+              ("C-c q u" . sqlup-capitalize-keywords-in-region)))
