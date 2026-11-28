@@ -290,14 +290,16 @@
   (company-minimum-prefix-length 1)
   (company-tooltip-align-annotations t)
   (completion-ignore-case t)
+  (company-dabbrev-downcase nil)
+  (company-dabbrev-ignore-case t)
+  (company-dabbrev-other-buffers 'all)
   (company-transformers '(company-sort-prefer-same-case-prefix
                           company-sort-by-occurrence))
   (company-frontends '(company-pseudo-tooltip-frontend
                        company-preview-if-just-one-frontend))
-  (company-backends '((company-capf :with company-yasnippet)
+  (company-backends '((company-capf :with company-dabbrev-code company-yasnippet :separate)
                       (company-files :with company-yasnippet)
-                      (company-dabbrev-code company-keywords :with company-yasnippet)
-                      (company-dabbrev :with company-yasnippet)))
+                      (company-dabbrev :with company-yasnippet :separate)))
   :config
   (define-advice company-show-doc-buffer (:around (&rest args) prot)
     (let ((help-window-select nil)
