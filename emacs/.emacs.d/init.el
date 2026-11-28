@@ -313,7 +313,9 @@
   :hook (prog-mode . whitespace-mode)
   :custom
   (whitespace-style
-   '(face tabs trailing space-before-tab newline indentation empty space-after-tab tab-mark)))
+   '(face tabs trailing space-before-tab newline indentation empty space-after-tab tab-mark))
+  :config
+  (add-hook 'before-save-hook #'delete-trailing-whitespace))
 
 (use-package smart-hungry-delete
   :ensure t
