@@ -47,6 +47,7 @@
   (("C-g"   . my/keyboard-quit-dwim)
    ("C-c r" . point-to-register)
    ("C-c j" . jump-to-register)
+   ("C-c f" . find-file-at-point)
    ("C-c e" . eshell)
    ("M-F"   . forward-to-word)
    ("M-B"   . backward-to-word))
@@ -54,8 +55,7 @@
   (("C-,"     . duplicate-dwim)
    ("C-c C-f" . find-file-other-window)
    ("C-c k"   . kill-buffer-and-window)
-   ("C-<tab>" . mode-line-other-buffer)
-   ("C-`"     . mode-line-other-buffer))
+   ("C-<tab>" . mode-line-other-buffer))
   :custom
   (mode-line-collapse-minor-modes
    '(not flymake-mode eglot--managed-mode defining-kbd-macro))
@@ -250,8 +250,6 @@
   (completion-category-overrides '((file (styles partial-completion))))
   (completion-pcm-leading-wildcard t))
 
-(use-package consult)
-
 (use-package yasnippet
   :ensure t
   :custom (yas-snippet-dirs (list (expand-file-name "snippets/" user-emacs-directory)))
@@ -272,8 +270,9 @@
   (company-tooltip-align-annotations t)
   (completion-ignore-case t)
   (company-dabbrev-downcase nil)
-  (company-dabbrev-ignore-case t)
+  (company-dabbrev-ignore-case nil)
   (company-dabbrev-other-buffers 'all)
+  (company-dabbrev-code-everywhere t)
   (company-transformers '(company-sort-prefer-same-case-prefix
                           company-sort-by-occurrence))
   (company-frontends '(company-pseudo-tooltip-frontend
@@ -316,10 +315,6 @@
   (whitespace-style
    '(face tabs trailing space-before-tab newline indentation empty space-after-tab tab-mark)))
 
-(use-package ws-butler
-  :ensure t
-  :hook (prog-mode . ws-butler-mode))
-
 (use-package smart-hungry-delete
   :ensure t
   :bind (([remap backward-delete-char-untabify] . smart-hungry-delete-backward-char)
@@ -342,7 +337,17 @@
 (use-package move-text
   :ensure t
   :bind (("M-[" . move-text-up)
-         ("M-]" . move-text-down)))
+         ("M-]" . move-text-down))
+  :config
+  (defun indent-region-advice (&rest ignored)
+    (let ((deactivate deactivate-mark))
+      (if (region-active-p)
+          (indent-region (region-beginning) (region-end))
+        (indent-region (line-beginning-position) (line-end-position)))
+      (setq deactivate-mark deactivate)))
+
+  (advice-add 'move-text-up :after 'indent-region-advice)
+  (advice-add 'move-text-down :after 'indent-region-advice))
 
 (use-package jinx
   :ensure t
@@ -353,6 +358,10 @@
 (use-package nocomments-mode
   :ensure t
   :defer t)
+
+(use-package try-code
+  :vc (:url "https://github.com/lewang/try-code")
+  :bind ("C-?" . try-code))
 
 (defun my/move-beginning-of-line ()
   "Go to indentation; if already there, go to the real beginning of line."
@@ -864,6 +873,10 @@ other lines is left untouched."
   (web-mode-css-indent-offset 2)
   (web-mode-code-indent-offset 2))
 
+(use-package eslint-fix
+  :ensure t
+  :commands (eslint-fix))
+
 (use-package emmet-mode
   :hook ((html-ts-mode sgml-mode css-ts-mode css-mode
                        js-jsx-mode js-ts-mode tsx-ts-mode web-mode)
@@ -926,11 +939,3 @@ other lines is left untouched."
   :hook (sql-mode . sqlup-mode)
   :bind (:map sql-mode-map
               ("C-c q u" . sqlup-capitalize-keywords-in-region)))
-
-(use-package spacemacs-theme
-  :defer t
-  :ensure t)
-
-(use-package solarized-theme
-  :defer t
-  :ensure t)
