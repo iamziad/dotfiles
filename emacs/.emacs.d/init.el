@@ -17,6 +17,9 @@
 (require 'use-package)
 (setq use-package-always-ensure t)
 
+(add-to-list 'load-path
+             (expand-file-name "lisp" user-emacs-directory))
+
 (use-package no-littering
   :demand t
   :config
@@ -40,11 +43,13 @@
      ((> (minibuffer-depth) 0) (abort-recursive-edit))
      (t (keyboard-quit))))
 
-  (menu-bar-mode -1)
-  (tool-bar-mode -1)
-  (scroll-bar-mode -1)
+  (dolist (mode '(menu-bar-mode
+                  tool-bar-mode
+                  scroll-bar-mode))
+    (funcall mode -1))
   :bind
   (("C-g"   . my/keyboard-quit-dwim)
+   ("M-;"   . comment-line)
    ("C-c r" . point-to-register)
    ("C-c j" . jump-to-register)
    ("C-c f" . find-file-at-point)
@@ -58,7 +63,7 @@
    ("C-<tab>" . mode-line-other-buffer))
   :custom
   (mode-line-collapse-minor-modes
-   '(not flymake-mode eglot--managed-mode defining-kbd-macro))
+   '(not flymake-mode eglot--managed-mode hs-minor-mode text-scale-mode defining-kbd-macro))
 
   (create-lockfiles nil)
   (make-backup-files t)
@@ -75,8 +80,11 @@
   (ring-bell-function #'ignore)
   (scroll-margin 5)
   (scroll-conservatively 101)
+  (scroll-preserve-screen-position 1)
   (save-interprogram-paste-before-kill t)
   (switch-to-buffer-obey-display-actions t)
+  (completion-ignore-case t)
+  (tab-always-indent 'complete)
   :config
   (setq backup-directory-alist
         `(("." . ,(expand-file-name "backups/" user-emacs-directory))))
@@ -89,17 +97,19 @@
                 duplicate-line-final-position 1
                 duplicate-region-final-position 1)
 
-  (column-number-mode 1)
-  (delete-selection-mode 1)
-  (electric-pair-mode 1)
-  (show-paren-mode 1)
-  (global-so-long-mode 1)
-  (save-place-mode 1)
-  (savehist-mode 1)
-  (recentf-mode 1)
-  (winner-mode 1)
-  (desktop-save-mode 1)
-  (repeat-mode 1))
+  (dolist (mode '(delete-selection-mode
+                  column-number-mode
+                  electric-pair-mode
+                  show-paren-mode
+                  global-so-long-mode
+                  save-place-mode
+                  savehist-mode
+                  recentf-mode
+                  winner-mode
+                  repeat-mode
+                  global-visual-line-mode
+                  context-menu-mode))
+    (funcall mode 1)))
 
 (use-package autorevert
   :ensure nil
@@ -143,7 +153,7 @@
 
 (use-package display-line-numbers
   :ensure nil
-  :hook ((prog-mode conf-mode) . display-line-numbers-mode)
+  :hook ((prog-mode text-mode conf-mode) . display-line-numbers-mode)
   :custom
   (display-line-numbers-width 3)
   (display-line-numbers-type 'relative))
@@ -218,7 +228,6 @@
               ("TAB" . icomplete-force-complete)
               ("C-n" . icomplete-forward-completions)
               ("C-p" . icomplete-backward-completions)
-              ("C-v" . icomplete-vertical-toggle)
               ("RET" . icomplete-force-complete-and-exit)
               ("C-j" . exit-minibuffer))
   :hook (after-init . icomplete-mode)
@@ -230,15 +239,15 @@
   (icomplete-prospects-height 1)
   (icomplete-separator " | ")
   (icomplete-with-completion-tables t)
-  (icomplete-in-buffer nil)
+  (icomplete-in-buffer t)
   (icomplete-max-delay-chars 0)
   (icomplete-scroll t)
   (icomplete-vertical-in-buffer-adjust-list t)
   (icomplete-vertical-render-prefix-indicator t)
+  (icomplete-vertical-mode 'toggle)
   :config
-  (set-face-attribute 'icomplete-first-match nil
-                      :background 'unspecified
-                      :foreground "#fabd2f"
+  (set-face-attribute 'icomplete-selected-match nil
+                      :background "#504945"
                       :weight 'bold
                       :inherit nil))
 
@@ -248,33 +257,42 @@
   (completion-styles '(orderless basic))
   (completion-category-defaults nil)
   (completion-category-overrides '((file (styles partial-completion))))
-  (completion-pcm-leading-wildcard t))
+  (completion-pcm-leading-wildcard t)
+  ;; (orderless-matching-styles '(orderless-literal orderless-regexp orderless-flex))
+  )
 
 (use-package yasnippet
   :ensure t
   :custom (yas-snippet-dirs (list (expand-file-name "snippets/" user-emacs-directory)))
+  :bind (("C-c y" . yas-insert-snippet))
   :config (yas-global-mode 1))
 
+(use-package company-statistics
+  :ensure t
+  :after company
+  :config (company-statistics-mode 1))
+
 (use-package company
+  :ensure t
   :hook ((prog-mode text-mode) . company-mode)
   :bind (:map company-mode-map
               ("M-<tab>" . company-complete-selection)
               ("<tab>"   . company-indent-or-complete-common)
+              ("TAB"     . company-indent-or-complete-common)
               :map company-active-map
-              ("<tab>"   . company-complete-selection))
-  :init
-  (setq tab-always-indent 'complete)
+              ("<tab>"   . company-complete-selection)
+              ("TAB"     . company-complete-selection))
   :custom
   (company-idle-delay nil)
-  (company-minimum-prefix-length 1)
   (company-tooltip-align-annotations t)
-  (completion-ignore-case t)
+  (company-selection-wrap-around t)
   (company-dabbrev-downcase nil)
   (company-dabbrev-ignore-case nil)
-  (company-dabbrev-other-buffers 'all)
+  (company-dabbrev-other-buffers t)
   (company-dabbrev-code-everywhere t)
-  (company-transformers '(company-sort-prefer-same-case-prefix
-                          company-sort-by-occurrence))
+  (company-transformers '(company-sort-by-statistics
+                          company-sort-prefer-same-case-prefix))
+
   (company-frontends '(company-pseudo-tooltip-frontend
                        company-preview-if-just-one-frontend))
   (company-backends '((company-capf :with company-dabbrev-code company-yasnippet :separate)
@@ -299,14 +317,53 @@
 
 ;;; Editing
 
-(defun my/prog-mode-setup ()
-  "Common setup for programming modes."
-  (subword-mode 1)
-  (hs-minor-mode 1)
+(use-package prog-mode
+  :ensure nil
+  :config
   (font-lock-add-keywords
    nil '(("\\<\\(TODO\\|FIXME\\|HACK\\|XXX\\)\\>" 1 'warning prepend))))
 
-(add-hook 'prog-mode-hook #'my/prog-mode-setup)
+(use-package syntax-subword
+  :ensure t
+  :custom
+  (syntax-subword-skip-spaces t)
+  :bind (("M-F" . syntax-subword-forward)
+         ("M-B" . syntax-subword-backward)
+         ("M-d" . syntax-subword-kill)
+         ("C-<backspace>" . syntax-subword-backward-kill)
+         ("M-c" . syntax-subword-capitalize)
+         ("M-u" . syntax-subword-upcase)
+         ("M-l" . syntax-subword-downcase)))
+
+(use-package hideshow
+  :ensure nil
+  :bind (:map hs-minor-mode-map
+              ("C-c @" . nil))
+  :config
+  (defvar-keymap my/hs-map
+    :doc "Custom prefix map for hs-minor-mode"
+    :repeat t
+    "h" #'hs-hide-block
+    "s" #'hs-show-block
+    "a" #'hs-hide-all
+    "A" #'hs-show-all
+    "l" #'hs-hide-level
+    "t" #'hs-toggle-hiding)
+
+  (keymap-set hs-minor-mode-map "C-c h" my/hs-map))
+
+(defun my/yank-indent-advice (&rest _args)
+  "Indent yanked text if in a programming mode and not too large."
+  (when (and (not (member major-mode '(conf-mode haml-mode python-mode
+                                                 slim-mode yaml-mode
+                                                 yaml-ts-mode)))
+             (derived-mode-p 'prog-mode)
+             (<= (- (region-end) (region-beginning)) 1000))
+    (let ((transient-mark-mode nil))
+      (indent-region (region-beginning) (region-end) nil))))
+
+(advice-add 'yank :after #'my/yank-indent-advice)
+(advice-add 'yank-pop :after #'my/yank-indent-advice)
 
 (use-package whitespace
   :ensure nil
@@ -424,7 +481,7 @@ other lines is left untouched."
 
      ("\\*\\(Backtrace\\|Warnings\\|Compile-Log\\|Messages\\|Bookmark List\\|Occur\\|eldoc\\)\\*"
       (display-buffer-in-side-window)
-      (window-height . 0.30)
+      (window-height . 0.35)
       (side . bottom)
       (slot . 0))
 
@@ -464,7 +521,8 @@ other lines is left untouched."
   :custom
   (dired-listing-switches "-ahlv --group-directories-first")
   (dired-dwim-target t)
-  (dired-kill-when-opening-new-dired-buffer t))
+  (dired-kill-when-opening-new-dired-buffer t)
+  (dired-mouse-drag-files t))
 
 (use-package dired-subtree
   :after dired
@@ -520,11 +578,14 @@ other lines is left untouched."
 
 (use-package compile
   :ensure nil
+  :bind (("C-c c" . compile)
+         ("C-c C" . recompile))
   :custom
   (compilation-scroll-output 'first-error)
   (compilation-ask-about-save nil)
   (compilation-always-kill t)
   :config
+  (setq compilation-environment '("TERM=xterm-256color" "FORCE_COLOR=1"))
   (add-hook 'compilation-filter-hook #'ansi-color-compilation-filter))
 
 
@@ -627,7 +688,9 @@ other lines is left untouched."
 (use-package org
   :ensure nil
   :hook ((org-mode . visual-line-mode)
-         (org-mode . org-indent-mode))
+         (org-mode . org-indent-mode)
+         (org-mode . (lambda () (company-mode -1)))
+         (org-mode . (lambda () (electric-pair-local-mode -1))))
   :custom
   (org-directory "~/Documents/org/")
   (org-agenda-files '("~/Documents/org/"))
@@ -642,9 +705,12 @@ other lines is left untouched."
    '(("a" "Anki Card" entry
       (file+headline "/tmp/anki.org" "Anki flashcards for today")
       "* \n:PROPERTIES:\n:ANKI_DECK:\n:ANKI_NOTE_TYPE: Basic\n:END:\n\n** Front\n\n** Back\n")
-     ("t" "Task" entry (file+headline "inbox.org" "Tasks")
+     ("t" "Task" entry (file+headline "tasks.org" "Tasks")
       "* TODO %?\n  %U\n")
-     ("n" "Note" entry (file+headline "inbox.org" "Notes")
+     ("p" "Side Project Idea" entry
+      (file+headline "projects.org" "Side Project Ideas")
+      "* %?\n  %U\n\n** Description\n\n** Features\n\n** Technologies\n\n** Notes\n\n** References")
+     ("n" "Note" entry (file+headline "notes.org" "Notes")
       "* %?\n  %U\n")))
   :config
   (make-directory org-directory t)
@@ -661,9 +727,13 @@ other lines is left untouched."
 
 (defvar-keymap my/org-map
   :doc "Org map (C-c o)."
+  :repeat t
   "a" #'org-agenda
   "c" #'org-capture
-  "t" #'org-babel-tangle)
+  "t" #'org-todo
+  "T" #'org-babel-tangle
+  "<" #'org-promote-subtree
+  ">" #'org-demote-subtree)
 
 (keymap-global-set "C-c o" my/org-map)
 
@@ -689,6 +759,7 @@ other lines is left untouched."
   :custom
   (eldoc-help-at-pt t)
   (eldoc-echo-area-prefer-doc-buffer t)
+  (eldoc-echo-area-use-multiline-p t)
   (eldoc-documentation-strategy 'eldoc-documentation-compose)
   :init (global-eldoc-mode 1))
 
@@ -705,22 +776,18 @@ other lines is left untouched."
 (use-package flymake
   :ensure nil
   :hook (prog-mode . flymake-mode)
-  :bind (:map flymake-mode-map
-              ("C-c 1 n" . flymake-goto-next-error)
-              ("C-c 1 p" . flymake-goto-prev-error)
-              ("C-c 1 l" . flymake-show-buffer-diagnostics)
-              ("C-c 1 L" . flymake-show-project-diagnostics)
-              ("C-c 1 e" . my/flymake-toggle-eol))
   :custom
   (flymake-show-diagnostics-at-end-of-line nil)
   :config
-  (defvar-keymap my/flymake-repeat-map
+  (defvar-keymap my/flymake-map
+    :doc "Prefix and repeat map for flymake commands"
     :repeat t
     "n" #'flymake-goto-next-error
     "p" #'flymake-goto-prev-error
-    "e" #'my/flymake-toggle-eol
     "l" #'flymake-show-buffer-diagnostics
-    "L" #'flymake-show-project-diagnostics))
+    "L" #'flymake-show-project-diagnostics
+    "e" #'my/flymake-toggle-eol)
+  (keymap-set flymake-mode-map "C-c 1" my/flymake-map))
 
 (use-package eglot
   :ensure nil
@@ -745,8 +812,7 @@ other lines is left untouched."
   (setq read-process-output-max (* 1024 1024))
   (add-to-list 'eglot-stay-out-of 'company)
 
-  (dolist (face '(eglot-highlight-symbol-face
-                  eglot-semantic-declaration
+  (dolist (face '(eglot-semantic-declaration
                   eglot-semantic-modifier
                   eglot-semantic-namespace
                   eglot-semantic-static
@@ -829,6 +895,8 @@ other lines is left untouched."
 
 
 ;;; Java
+
+(require 'better-jdtls-actions)
 
 (use-package java-kit
   :vc (:url "https://github.com/LuciusChen/java-kit" :rev :newest)
