@@ -253,6 +253,7 @@
 
 (use-package yasnippet
   :ensure t
+  :demand t
   :custom (yas-snippet-dirs (list (expand-file-name "snippets/" user-emacs-directory)))
   :bind (("C-c y" . yas-insert-snippet))
   :config (yas-global-mode 1))
