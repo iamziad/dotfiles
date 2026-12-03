@@ -17,9 +17,6 @@
 (require 'use-package)
 (setq use-package-always-ensure t)
 
-(add-to-list 'load-path
-             (expand-file-name "lisp" user-emacs-directory))
-
 (use-package no-littering
   :demand t
   :config
@@ -207,22 +204,15 @@
         (mapc #'disable-theme custom-enabled-themes)
         (load-theme theme t)))))
 
-(use-package olivetti
-  :hook (eww-mode . olivetti-mode)
-  :bind ("C-c v o" . olivetti-mode)
-  :custom (olivetti-body-width 100)
-  :config
-  (add-hook 'olivetti-mode-on-hook
-            (lambda () (display-line-numbers-mode -1)))
-  (add-hook 'olivetti-mode-off-hook
-            (lambda ()
-              (when (derived-mode-p 'prog-mode 'conf-mode)
-                (display-line-numbers-mode 1)))))
+(use-package emacs-solo-olivetti
+  :ensure nil
+  :load-path "lisp")
 
 
 ;;; Completion
 
 (use-package icomplete
+  :ensure nil
   :bind (:map icomplete-minibuffer-map
               ("SPC" . self-insert-command)
               ("TAB" . icomplete-force-complete)
@@ -591,6 +581,10 @@ other lines is left untouched."
 
 ;;; Version Control
 
+(use-package emacs-solo-dired-gutter
+  :ensure nil
+  :load-path "lisp")
+
 (use-package diff
   :ensure nil
   :custom (diff-font-lock-syntax nil))
@@ -763,6 +757,10 @@ other lines is left untouched."
   (eldoc-documentation-strategy 'eldoc-documentation-compose)
   :init (global-eldoc-mode 1))
 
+(use-package emacs-solo-eldoc-box
+  :ensure nil
+  :load-path "lisp")
+
 (defun my/flymake-toggle-eol ()
   "Toggle Flymake diagnostics at end of line."
   (interactive)
@@ -821,13 +819,6 @@ other lines is left untouched."
                         :inherit 'unspecified
                         :foreground 'unspecified
                         :background 'unspecified)))
-
-(use-package eldoc-box
-  :commands (eldoc-box-help-at-point)
-  :custom
-  (eldoc-box-max-pixel-width 600)
-  (eldoc-box-max-pixel-height 400)
-  :bind ("C-c l b" . eldoc-box-help-at-point))
 
 (use-package breadcrumb
   :vc (:url "https://github.com/joaotavora/breadcrumb.git" :rev :newest)
@@ -896,7 +887,9 @@ other lines is left untouched."
 
 ;;; Java
 
-(require 'better-jdtls-actions)
+(use-package better-jdtls-actions
+  :ensure nil
+  :load-path "lisp")
 
 (use-package java-kit
   :vc (:url "https://github.com/LuciusChen/java-kit" :rev :newest)
