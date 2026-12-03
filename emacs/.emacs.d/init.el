@@ -521,7 +521,12 @@ other lines is left untouched."
   :bind (:map dired-mode-map ("TAB" . dired-subtree-toggle)))
 
 (use-package trashed
-  :ensure t)
+  :ensure t
+  :commands (trashed)
+  :config
+  (setq trashed-use-header-line t)
+  (setq trashed-sort-key '("Date deleted" . t))
+  (setq trashed-date-format "%Y-%m-%d %H:%M:%S"))
 
 (defun my/sudo-edit ()
   "Reopen current file with sudo via TRAMP."
@@ -582,10 +587,6 @@ other lines is left untouched."
 
 ;;; Version Control
 
-(use-package emacs-solo-dired-gutter
-  :ensure nil
-  :load-path "lisp")
-
 (use-package diff
   :ensure nil
   :custom (diff-font-lock-syntax nil))
@@ -644,10 +645,9 @@ other lines is left untouched."
     (save-buffer)
     (my/magit-status)))
 
-(use-package what-the-commit
-  :ensure t
-  :defer t
-  :bind ("C-c g i" . what-the-commit-insert))
+(use-package emacs-solo-dired-gutter
+  :ensure nil
+  :load-path "lisp")
 
 
 ;;; Terminal
@@ -1023,11 +1023,6 @@ other lines is left untouched."
                  "rass" "--" "vscode-html-language-server" "--stdio"
                  "--" "tailwindcss-language-server" "--stdio")))
 
-(use-package know-your-http-well
-  :ensure t)
-
-
-;;; AI
 ;; Formatting
 (defun my/prettier-format-buffer ()
   (interactive)
@@ -1060,7 +1055,6 @@ other lines is left untouched."
                              html-mode-hook mhtml-mode-hook web-mode-hook))
   (add-hook hook (lambda () (local-set-key (kbd "C-c =") #'my/prettier-format-buffer))))
 
-(use-package agent-shell
 (use-package know-your-http-well
   :ensure t)
 

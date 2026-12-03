@@ -131,7 +131,7 @@ background contrast. All other values default to \"medium\"."
    (cursor :background "white")
    (hl-line :background base3)
    ((line-number &override) :foreground base5)
-   ((line-number-current-line &override) :background base3 :foreground yellow)
+   ((line-number-current-line &override) :foreground yellow)
    (isearch :foreground base0 :background orange)
    (lazy-highlight :background yellow :foreground base0 :distant-foreground base0 :bold bold)
    ((link &override) :foreground violet)
