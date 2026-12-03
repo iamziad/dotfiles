@@ -790,18 +790,13 @@ other lines is left untouched."
 
 (use-package eglot
   :ensure nil
-  :hook ((c-mode c-ts-mode
-                 java-mode java-ts-mode
-                 js-ts-mode typescript-ts-mode tsx-ts-mode
-                 mhtml-mode html-ts-mode web-mode
-                 css-mode css-ts-mode json-ts-mode)
-         . eglot-ensure)
-  :bind (:map eglot-mode-map
-              ("C-c l r" . eglot-rename)
-              ("C-c l a" . eglot-code-actions)
-              ("C-c l f" . eglot-format)
-              ("C-c l d" . eldoc)
-              ("C-c l h" . eglot-inlay-hints-mode))
+  :bind (("C-c l" . eglot)
+         (:map eglot-mode-map
+               ("C-c l r" . eglot-rename)
+               ("C-c l a" . eglot-code-actions)
+               ("C-c l f" . eglot-format)
+               ("C-c l d" . eldoc)
+               ("C-c l h" . eglot-inlay-hints-mode)))
   :custom
   (eglot-autoshutdown t)
   (eglot-sync-connect nil)
@@ -894,12 +889,14 @@ other lines is left untouched."
 
 (use-package java-kit
   :vc (:url "https://github.com/LuciusChen/java-kit" :rev :newest)
+  :commands (java-kit-mode)
   :hook ((java-mode java-ts-mode) .
          (lambda ()
-           (java-kit-mode 1)
-           (local-set-key (kbd "C-c t t") #'java-kit-test)
-           (local-set-key (kbd "C-c t u") #'java-kit-run-test)
-           (local-set-key (kbd "C-c t d") #'java-kit-debug-test)))
+           (local-set-key (kbd "C-c l") #'java-kit-mode)))
+  :bind (:map java-kit-mode-map
+              ("C-c t t" . java-kit-test)
+              ("C-c t u" . java-kit-run-test)
+              ("C-c t d" . java-kit-debug-test))
   :config
   (setopt java-kit-jdtls-jvm-arguments '("-Xmx4G" "-XX:+UseStringDeduplication"))
   (let* ((pattern (expand-file-name
