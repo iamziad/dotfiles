@@ -831,12 +831,6 @@ other lines is left untouched."
   (dape-buffer-window-arrangement 'right)
   (window-sides-vertical t))
 
-(use-package apheleia
-  :config
-  (setf (alist-get 'google-java-format apheleia-formatters)
-        '("google-java-format" "--aosp" "-"))
-  (apheleia-global-mode +1))
-
 (use-package markdown-mode
   :mode ("\\.md\\'" . gfm-mode)
   :hook (markdown-mode . outline-minor-mode)
@@ -880,6 +874,34 @@ other lines is left untouched."
 
 (add-hook 'makefile-mode-hook (lambda () (setq-local indent-tabs-mode t)))
 
+;; Formatting
+(defun my/clang-format-buffer ()
+  (interactive)
+  (let ((bin (executable-find "clang-format")))
+    (unless bin
+      (user-error "Can't find `%s' in PATH" "clang-format"))
+    (let ((src (current-buffer))
+          (out (generate-new-buffer " *clang-format-output*"))
+          (err-file (make-temp-file "clang-format-err"))
+          (file (or buffer-file-name (buffer-name))))
+      (unwind-protect
+          (let ((status (call-process-region
+                         (point-min) (point-max) bin
+                         nil (list out err-file) nil
+                         "--assume-filename" file)))
+            (if (zerop status)
+                (with-current-buffer src
+                  (replace-buffer-contents out))
+              (user-error "clang-format failed: %s"
+                          (with-temp-buffer
+                            (insert-file-contents err-file)
+                            (string-trim (buffer-string))))))
+        (kill-buffer out)
+        (delete-file err-file)))))
+
+(with-eval-after-load 'cc-mode
+  (define-key c-mode-map (kbd "C-c =") #'my/clang-format-buffer))
+
 
 ;;; Java
 
@@ -909,6 +931,33 @@ other lines is left untouched."
 (use-package jarchive
   :ensure t
   :hook (after-init . jarchive-setup))
+
+;; Formatting
+(defun my/java-format-buffer ()
+  (interactive)
+  (let ((bin (executable-find "google-java-format")))
+    (unless bin
+      (user-error "Can't find `%s' in PATH" "google-java-format"))
+    (let ((src (current-buffer))
+          (out (generate-new-buffer " *gjf-output*"))
+          (err-file (make-temp-file "gjf-err")))
+      (unwind-protect
+          (let ((status (call-process-region
+                         (point-min) (point-max) bin
+                         nil (list out err-file) nil
+                         "--aosp" "-")))
+            (if (zerop status)
+                (with-current-buffer src
+                  (replace-buffer-contents out))
+              (user-error "google-java-format failed: %s"
+                          (with-temp-buffer
+                            (insert-file-contents err-file)
+                            (string-trim (buffer-string))))))
+        (kill-buffer out)
+        (delete-file err-file)))))
+
+(with-eval-after-load 'cc-mode
+  (define-key java-mode-map (kbd "C-c =") #'my/java-format-buffer))
 
 
 ;;; Web
@@ -979,8 +1028,40 @@ other lines is left untouched."
 
 
 ;;; AI
+;; Formatting
+(defun my/prettier-format-buffer ()
+  (interactive)
+  (let ((bin (executable-find "prettier")))
+    (unless bin
+      (user-error "Can't find `%s' in PATH" "prettier"))
+    (let ((src (current-buffer))
+          (out (generate-new-buffer " *prettier-output*"))
+          (err-file (make-temp-file "prettier-err"))
+          (file (or buffer-file-name (buffer-name))))
+      (unwind-protect
+          (let ((status (call-process-region
+                         (point-min) (point-max) bin
+                         nil (list out err-file) nil
+                         "--stdin-filepath" file)))
+            (if (zerop status)
+                (with-current-buffer src
+                  (replace-buffer-contents out))
+              (user-error "prettier failed: %s"
+                          (with-temp-buffer
+                            (insert-file-contents err-file)
+                            (string-trim (buffer-string))))))
+        (kill-buffer out)
+        (delete-file err-file)))))
+
+(dolist (hook '(js-mode-hook js-ts-mode-hook
+                             typescript-ts-mode-hook tsx-ts-mode-hook
+                             css-mode-hook css-ts-mode-hook
+                             json-ts-mode-hook
+                             html-mode-hook mhtml-mode-hook web-mode-hook))
+  (add-hook hook (lambda () (local-set-key (kbd "C-c =") #'my/prettier-format-buffer))))
 
 (use-package agent-shell
+(use-package know-your-http-well
   :ensure t)
 
 
