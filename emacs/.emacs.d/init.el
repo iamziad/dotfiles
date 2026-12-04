@@ -47,9 +47,11 @@
   :bind
   (("C-g"   . my/keyboard-quit-dwim)
    ("M-;"   . comment-line)
+   ("C-M-="   . mark-sexp)
    ("C-c r" . point-to-register)
    ("C-c j" . jump-to-register)
    ("C-c f" . find-file-at-point)
+   ("C-c b" . view-buffer-other-window)
    ("C-c e" . eshell)
    ("M-F"   . forward-to-word)
    ("M-B"   . backward-to-word))
@@ -114,8 +116,23 @@
   :custom
   (auto-revert-remote-files nil)
   (auto-revert-verbose t)
-  (auto-revert-avoid-polling t)
+  (auto-revert-avoid-polling nil)
+  (auto-revert-interval 1.5)
+  (auto-revert-stop-on-user-input t)
   (global-auto-revert-non-file-buffers t))
+
+(define-advice revert-buffer (:around (fn &rest args) goto-change)
+  (let* ((old (buffer-substring-no-properties (point-min) (point-max)))
+         (result (apply fn args))
+         (m (compare-strings old nil nil
+                             (buffer-substring-no-properties (point-min) (point-max))
+                             nil nil)))
+    (when (integerp m)
+      (let ((pos (+ (point-min) (1- (abs m)))))
+        (goto-char pos)
+        (dolist (win (get-buffer-window-list nil nil t))
+          (set-window-point win pos))))
+    result))
 
 (use-package which-key
   :ensure nil
@@ -371,10 +388,6 @@
          ([remap delete-backward-char]          . smart-hungry-delete-backward-char)
          ([remap delete-char]                   . smart-hungry-delete-forward-char))
   :init (smart-hungry-delete-add-default-hooks))
-
-(use-package expand-region
-  :ensure t
-  :bind ("C-=" . er/expand-region))
 
 (use-package multiple-cursors
   :ensure t
@@ -665,7 +678,14 @@ other lines is left untouched."
   (require 'ghostel-compile)
   (require 'ghostel-comint)
   (add-to-list 'ghostel-eval-cmds
-               '("magit-status-setup-buffer" magit-status-setup-buffer)))
+               '("magit-status-setup-buffer" magit-status-setup-buffer))
+  (add-to-list 'display-buffer-alist
+               '((lambda (buf _)
+                   (with-current-buffer buf
+                     (or (derived-mode-p 'compilation-mode)
+                         (bound-and-true-p ghostel-compile-toggle-mode))))
+                 (display-buffer-at-bottom)
+                 (window-height . 0.45))))
 
 (use-package ghostel-project
   :ensure nil
@@ -720,18 +740,6 @@ other lines is left untouched."
      (sqlite . t)))
   (require 'org-tempo))
 
-(defvar-keymap my/org-map
-  :doc "Org map (C-c o)."
-  :repeat t
-  "a" #'org-agenda
-  "c" #'org-capture
-  "t" #'org-todo
-  "T" #'org-babel-tangle
-  "<" #'org-promote-subtree
-  ">" #'org-demote-subtree)
-
-(keymap-global-set "C-c o" my/org-map)
-
 (use-package anki-editor
   :ensure t
   :after org)
@@ -745,6 +753,38 @@ other lines is left untouched."
   (keymap-set org-mode-map "C-c C-r" verb-command-map)
   (keymap-set verb-response-body-mode-map "q"
               (lambda () (interactive) (quit-window t))))
+
+(defun my/org-paste-image ()
+  "Save the clipboard image to <root>/images and insert an org link."
+  (interactive)
+  (let* ((root (or (locate-dominating-file default-directory ".git")
+                   default-directory))
+         (dir  (expand-file-name "images" root))
+         (file (expand-file-name (format-time-string "%Y%m%d-%H%M%S.png") dir))
+         (cmd  (if (getenv "WAYLAND_DISPLAY")
+                   "wl-paste --type image/png"
+                 "xclip -selection clipboard -t image/png -o")))
+    (make-directory dir t)
+    (if (zerop (call-process-shell-command
+                (format "%s > %s" cmd (shell-quote-argument file))))
+        (progn
+          (insert (format "[[file:%s]]" (file-relative-name file)))
+          (org-display-inline-images))
+      (when (file-exists-p file) (delete-file file))
+      (user-error "No images in clipboard"))))
+
+(defvar-keymap my/org-map
+  :doc "Org map (C-c o)."
+  :repeat t
+  "a" #'org-agenda
+  "c" #'org-capture
+  "t" #'org-todo
+  "T" #'org-babel-tangle
+  "i" #'my/org-paste-image
+  "<" #'org-promote-subtree
+  ">" #'org-demote-subtree)
+
+(keymap-global-set "C-c o" my/org-map)
 
 
 ;;; Development
