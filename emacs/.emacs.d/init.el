@@ -685,6 +685,37 @@ other lines is left untouched."
                      (or (derived-mode-p 'compilation-mode)
                          (bound-and-true-p ghostel-compile-toggle-mode))))
                  (display-buffer-at-bottom)
+                 (window-height . 0.45)))
+  (add-to-list 'display-buffer-alist
+               '((lambda (buf _)
+                   (and (or (derived-mode-p 'compilation-mode)
+                            (bound-and-true-p ghostel-compile-toggle-mode))
+                        (buffer-local-value 'buffer-file-name (get-buffer buf))))
+                 (display-buffer-reuse-window
+                  display-buffer-use-some-window)
+                 (inhibit-same-window . t))))
+
+
+(use-package ghostel
+  :ensure t
+  :hook ((after-init . ghostel-status-indicator-mode)
+         (after-init . ghostel-compile-global-mode)
+         (after-init . ghostel-comint-global-mode)
+         (after-init . ghostel-shell-command-global-mode)
+         (eshell-load . ghostel-eshell-visual-command-mode))
+  :bind ("C-x m" . ghostel)
+  :config
+  (require 'ghostel-eshell)
+  (require 'ghostel-compile)
+  (require 'ghostel-comint)
+  (add-to-list 'ghostel-eval-cmds
+               '("magit-status-setup-buffer" magit-status-setup-buffer))
+  (add-to-list 'display-buffer-alist
+               '((lambda (buf _)
+                   (with-current-buffer buf
+                     (or (derived-mode-p 'compilation-mode)
+                         (bound-and-true-p ghostel-compile-toggle-mode))))
+                 (display-buffer-at-bottom)
                  (window-height . 0.45))))
 
 (use-package ghostel-project
