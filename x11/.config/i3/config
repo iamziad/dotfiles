@@ -9,23 +9,21 @@ set $LAUNCHER i3-dmenu-desktop --dmenu="dmenu -i -fn monospace:size=11"
 set $BAR i3blocks
 
 # Monitors
-set $pri HDMI-A-0
-set $sec DisplayPort-0
+set $MON_PRI HDMI-A-0
+set $MON_SEC DisplayPort-0
 
 # Appearance
 font pango:JetBrains Mono 9
 hide_edge_borders smart
-
 gaps outer 0
 gaps inner 0
 smart_gaps on
-
 for_window [class="^.*"] border pixel 3
 
 # Bar
 bar {
     status_command $BAR -c ~/.config/i3/$BAR.conf
-    tray_output $pri
+    tray_output $MON_PRI
 
     colors {
         urgent_workspace #ff0000 #282828 #FFFFFF
@@ -40,17 +38,17 @@ focus_on_window_activation focus
 show_marks yes
 
 # Monitor assignments
-workspace 1 output $pri
-workspace 2 output $pri
-workspace 3 output $pri
-workspace 4 output $pri
-workspace 5 output $pri
+workspace 1 output $MON_PRI
+workspace 2 output $MON_PRI
+workspace 3 output $MON_PRI
+workspace 4 output $MON_PRI
+workspace 5 output $MON_PRI
 
-workspace 6 output $sec
-workspace 7 output $sec
-workspace 8 output $sec
-workspace 9 output $sec
-workspace 10 output $sec
+workspace 6 output $MON_SEC
+workspace 7 output $MON_SEC
+workspace 8 output $MON_SEC
+workspace 9 output $MON_SEC
+workspace 10 output $MON_SEC
 
 # Switch to workspace
 bindsym $mod+1 workspace number 1
@@ -132,11 +130,11 @@ bindsym $mod+Shift+x focus child
 
 # Power mode
 mode "Power Options: Lock(l) - Exit(e) - Suspend(s) - Reboot(r) - Poweroff(o) - Cancel(Esc)" {
-    bindsym l exec --no-startup-id i3lock -c 285577, mode "default"
-    bindsym e exec --no-startup-id i3-msg exit, mode "default"
-    bindsym s exec --no-startup-id systemctl suspend, mode "default"
-    bindsym r exec --no-startup-id systemctl reboot, mode "default"
-    bindsym o exec --no-startup-id systemctl poweroff, mode "default"
+    bindsym --release l exec --no-startup-id i3lock -c 285577, mode "default"
+    bindsym  e          exec --no-startup-id i3-msg exit, mode "default"
+    bindsym --release s exec --no-startup-id systemctl suspend, mode "default"
+    bindsym --release r exec --no-startup-id systemctl reboot, mode "default"
+    bindsym --release o exec --no-startup-id systemctl poweroff, mode "default"
     bindsym Escape mode "default"
 }
 bindsym $mod+Shift+e mode "Power Options: Lock(l) - Exit(e) - Suspend(s) - Reboot(r) - Poweroff(o) - Cancel(Esc)"
@@ -177,7 +175,7 @@ bindsym $mod+g mode "Gaps: Inner(+/-) - Outer(shift +/-) - No gaps(0) - Restore(
 # Startup
  exec --no-startup-id /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 #exec --no-startup-id /usr/libexec/xfce-polkit
-exec --no-startup-id xss-lock -- i3lock -c 282828
+exec --no-startup-id xss-lock -- i3lock -c 285577
 exec --no-startup-id ~/.screenlayout/dual.sh
 exec --no-startup-id redshift-gtk
 exec --no-startup-id xsettingsd
@@ -203,12 +201,13 @@ bindsym $mod+F8 exec --no-startup-id my-brightness Dell +
 # Keybindings
 bindsym $mod+Return exec $TERM
 bindsym $mod+d exec --no-startup-id $LAUNCHER
-bindsym $mod+q kill
+bindsym $mod+Shift+d exec --no-startup-id dmenu_run
+bindsym --release $mod+q kill
 
 bindsym $mod+Shift+c reload
 bindsym $mod+Shift+r restart
 
-bindsym F4 exec --no-startup-id xcolor -s clipboard
+bindsym $mod+F1 exec --no-startup-id xcolor -s clipboard
 bindsym $mod+z exec emacsclient -c
 bindsym $mod+Shift+g exec --no-startup-id my-toggle-darkmode
 

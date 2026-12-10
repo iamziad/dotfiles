@@ -4,10 +4,8 @@
   (add-to-list 'load-path dir)
   (add-to-list 'custom-theme-load-path dir))
 
-;; (require 'doom-themes)
 (load-theme 'doom-gruvbox t)
 
-;; (add-to-list 'default-frame-alist '(font . "JetBrains Mono-11"))
 (let ((mono-spaced-font "JetBrains Mono")
       (proportionately-spaced-font "Sans"))
   (set-face-attribute 'default nil :family mono-spaced-font :height 110)

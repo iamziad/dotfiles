@@ -239,24 +239,18 @@
               ("C-j" . exit-minibuffer))
   :hook (after-init . icomplete-mode)
   :custom
+  (icomplete-vertical-mode 'toggle)
   (icomplete-delay-completions-threshold 0)
   (icomplete-compute-delay 0)
   (icomplete-show-matches-on-no-input t)
   (icomplete-hide-common-prefix nil)
-  (icomplete-prospects-height 1)
   (icomplete-separator " | ")
   (icomplete-with-completion-tables t)
   (icomplete-in-buffer t)
   (icomplete-max-delay-chars 0)
   (icomplete-scroll t)
   (icomplete-vertical-in-buffer-adjust-list t)
-  (icomplete-vertical-render-prefix-indicator t)
-  (icomplete-vertical-mode 'toggle)
-  :config
-  (set-face-attribute 'icomplete-selected-match nil
-                      :background "#504945"
-                      :weight 'bold
-                      :inherit nil))
+  (icomplete-vertical-render-prefix-indicator t))
 
 (use-package orderless
   :ensure t
@@ -467,6 +461,11 @@ other lines is left untouched."
             (delete-horizontal-space t))))
       (set-marker end-marker nil))))
 
+(defun my/insert-timestamp ()
+  "Insert the current date and time at point."
+  (interactive)
+  (insert (format-time-string "%Y-%m-%d %H:%M:%S")))
+
 
 ;;; Windows
 
@@ -474,16 +473,7 @@ other lines is left untouched."
   :ensure nil
   :custom
   (display-buffer-alist
-   '(((or . ((derived-mode . occur-mode)
-             (derived-mode . grep-mode)
-             (derived-mode . Buffer-menu-mode)
-             (derived-mode . log-view-mode)
-             (derived-mode . xref--xref-buffer-mode)))
-      (display-buffer-reuse-mode-window display-buffer-below-selected)
-      (window-height . 0.45)
-      (body-function . select-window))
-
-     ("\\*\\(Backtrace\\|Warnings\\|Compile-Log\\|Messages\\|Bookmark List\\|Occur\\|eldoc\\)\\*"
+   '(("\\*\\(Backtrace\\|Warnings\\|Compile-Log\\|Messages\\|Bookmark List\\|Occur\\|eldoc\\)\\*"
       (display-buffer-in-side-window)
       (window-height . 0.35)
       (side . bottom)
@@ -665,36 +655,8 @@ other lines is left untouched."
 
 ;;; Terminal
 
-(use-package ghostel
-  :ensure t
-  :hook ((after-init . ghostel-status-indicator-mode)
-         (after-init . ghostel-compile-global-mode)
-         (after-init . ghostel-comint-global-mode)
-         (after-init . ghostel-shell-command-global-mode)
-         (eshell-load . ghostel-eshell-visual-command-mode))
-  :bind ("C-x m" . ghostel)
-  :config
-  (require 'ghostel-eshell)
-  (require 'ghostel-compile)
-  (require 'ghostel-comint)
-  (add-to-list 'ghostel-eval-cmds
-               '("magit-status-setup-buffer" magit-status-setup-buffer))
-  (add-to-list 'display-buffer-alist
-               '((lambda (buf _)
-                   (with-current-buffer buf
-                     (or (derived-mode-p 'compilation-mode)
-                         (bound-and-true-p ghostel-compile-toggle-mode))))
-                 (display-buffer-at-bottom)
-                 (window-height . 0.45)))
-  (add-to-list 'display-buffer-alist
-               '((lambda (buf _)
-                   (and (or (derived-mode-p 'compilation-mode)
-                            (bound-and-true-p ghostel-compile-toggle-mode))
-                        (buffer-local-value 'buffer-file-name (get-buffer buf))))
-                 (display-buffer-reuse-window
-                  display-buffer-use-some-window)
-                 (inhibit-same-window . t))))
-
+(use-package fish-mode
+  :ensure t)
 
 (use-package ghostel
   :ensure t
@@ -709,14 +671,7 @@ other lines is left untouched."
   (require 'ghostel-compile)
   (require 'ghostel-comint)
   (add-to-list 'ghostel-eval-cmds
-               '("magit-status-setup-buffer" magit-status-setup-buffer))
-  (add-to-list 'display-buffer-alist
-               '((lambda (buf _)
-                   (with-current-buffer buf
-                     (or (derived-mode-p 'compilation-mode)
-                         (bound-and-true-p ghostel-compile-toggle-mode))))
-                 (display-buffer-at-bottom)
-                 (window-height . 0.45))))
+               '("magit-status-setup-buffer" magit-status-setup-buffer)))
 
 (use-package ghostel-project
   :ensure nil
@@ -976,7 +931,7 @@ other lines is left untouched."
 
 ;;; Java
 
-(use-package better-jdtls-actions
+(use-package better-jdtls-eglot-code-actions
   :ensure nil
   :load-path "lisp")
 
@@ -1053,10 +1008,6 @@ other lines is left untouched."
   (web-mode-markup-indent-offset 2)
   (web-mode-css-indent-offset 2)
   (web-mode-code-indent-offset 2))
-
-(use-package eslint-fix
-  :ensure t
-  :commands (eslint-fix))
 
 (use-package emmet-mode
   :hook ((html-ts-mode sgml-mode css-ts-mode css-mode
