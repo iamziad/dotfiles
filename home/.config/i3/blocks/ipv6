@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+
+addr=$(ip -6 addr show scope global 2>/dev/null | awk '/inet6/ {print $2; exit}')
+route=$(ip -6 route show default 2>/dev/null | head -n1)
+
+if [ -n "$addr" ] && [ -n "$route" ]; then
+    echo "IPv6 ${addr%%/*}"
+    echo "IPv6 ok"
+    echo "#b8bb26"
+else
+    echo "IPv6 no"
+    echo "IPv6 no"
+    echo "#fb4934"
+fi
