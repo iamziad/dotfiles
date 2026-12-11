@@ -1,0 +1,2 @@
+#!/bin/sh
+exec java -jar "$HOME/.local/share/java/google-java-format-2.0.0-all-deps.jar" "$@"

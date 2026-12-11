@@ -1,23 +1,23 @@
 set -g fish_greeting ""
 
-# --- environment ---
+# environment
 set -gx EDITOR emacsclient
 set -gx TERMINAL alacritty
-set -gx JAVA_HOME /usr/lib/jvm/default
+set -gx JAVA_HOME /usr/lib/jvm/default-jdk
 
-# --- PATH ---
+# PATH
 fish_add_path -g ~/.local/bin ~/.opencode/bin ~/.local/share/fnm $JAVA_HOME/bin node_modules/.bin
 
-# --- node (fnm) ---
+#  node (fnm)
 type -q fnm; and fnm env --use-on-cd --shell fish | source
 
-# --- aliases ---
+# aliases
 alias ls 'ls --color=auto'
 alias grep 'grep --color'
 alias rm 'rm -i'
 alias mvn 'mvn -gs ~/.config/maven/settings.xml'
 
-# --- abbreviations ---
+# abbreviations
 abbr -a c 'xclip -selection clipboard'
 
 abbr -a gs 'git status'
