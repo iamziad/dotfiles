@@ -1,12 +1,62 @@
+! ---------- Cursor ----------
 Xcursor.theme: Adwaita
 Xcursor.size: 24
 
-xterm*faceName: JetBrains Mono:size=11:antialias=true
+! ---------- Font ----------
+XTerm*faceName: Iosevka
+XTerm*faceSize: 14
+spterm*faceSize: 13
+XTerm*renderFont: true
+XTerm*boldMode: false
 
-xterm*background: #282828
-xterm*foreground: #ebdbb2
-xterm*cursorColor: #ebdbb2
+! ---------- Window ----------
+XTerm*scrollBar: false
+XTerm*internalBorder: 8
+XTerm*borderWidth: 0
 
-xterm*scrollBar: false
-xterm*internalBorder: 8
-xterm*loginShell: true
+! ---------- Terminal behavior ----------
+XTerm*termName: xterm-256color
+XTerm*loginShell: true
+XTerm*saveLines: 20000
+XTerm*metaSendsEscape: true
+XTerm*eightBitInput: false
+XTerm*bellIsUrgent: true
+XTerm*visualBell: false
+XTerm*cursorBlink: false
+
+! ---------- Selection / clipboard ----------
+XTerm*selectToClipboard: true
+XTerm*highlightSelection: true
+XTerm*trimSelection: true
+XTerm*cutNewline: false
+XTerm*charClass: 33:48,36-47:48,58-59:48,61:48,63-64:48,95:48,126:48
+
+! ---------- Keybindings ----------
+XTerm*vt100.translations: #override \n\
+    Ctrl Shift <Key>C: copy-selection(CLIPBOARD) \n\
+    Ctrl Shift <Key>V: insert-selection(CLIPBOARD) \n\
+    Ctrl <Key>minus: smaller-vt-font() \n\
+    Ctrl <Key>equal: larger-vt-font() \n\
+    Ctrl <Key>0: set-vt-font(d)
+
+! ---------- Gruvbox Dark ----------
+XTerm*background: #282828
+XTerm*foreground: #ebdbb2
+XTerm*cursorColor: #ebdbb2
+
+XTerm*color0:  #282828
+XTerm*color1:  #cc241d
+XTerm*color2:  #98971a
+XTerm*color3:  #d79921
+XTerm*color4:  #458588
+XTerm*color5:  #b16286
+XTerm*color6:  #689d6a
+XTerm*color7:  #a89984
+XTerm*color8:  #928374
+XTerm*color9:  #fb4934
+XTerm*color10: #b8bb26
+XTerm*color11: #fabd2f
+XTerm*color12: #83a598
+XTerm*color13: #d3869b
+XTerm*color14: #8ec07c
+XTerm*color15: #ebdbb2
