@@ -88,7 +88,7 @@ background contrast. All other values default to \"medium\"."
    (dark-cyan   '("#689d6a" "#689d6a" "cyan"))          ; aqua
 
    ;; face categories
-   (highlight      yellow)
+   (highlight      teal)
    (vertical-bar   bg-alt2)
    (selection      bg-alt2)
    (builtin        orange)
@@ -293,7 +293,9 @@ background contrast. All other values default to \"medium\"."
    (which-key-key-face                   :foreground green)
    (which-key-group-description-face     :foreground red)
    (which-key-command-description-face   :foreground blue)
-   (which-key-local-map-description-face :foreground orange))
+   (which-key-local-map-description-face :foreground orange)
+  ;;;; icomplete
+  (icomplete-selected-match :background "#504945" :foreground "#ebdbb2"))
 
   ;;;; Base theme variable overrides
   ;; ()

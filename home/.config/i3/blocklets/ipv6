@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -u
+
+IFACE="${BLOCK_INSTANCE:-}"
+
+if [[ -z "$IFACE" ]]; then
+    IFACE=$(ip -6 route show default 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="dev") {print $(i+1); exit}}')
+fi
+
+if [[ -z "$IFACE" ]]; then
+    IFACE=$(ip -6 addr show scope global up 2>/dev/null | awk '/^[0-9]+:/ {gsub(/:/,"",$2); if ($2!="lo") {print $2; exit}}')
+fi
+
+ADDR=""
+if [[ -n "$IFACE" ]]; then
+    ADDR=$(ip -6 -o addr show dev "$IFACE" scope global -deprecated 2>/dev/null \
+               | awk '$3=="inet6" {split($4, a, "/"); print a[1]; exit}')
+fi
+
+if [[ -n "$ADDR" ]]; then
+    printf '%s\n' "$ADDR"
+    printf '%s\n' "$ADDR"
+    printf '#a3be8c\n'
+else
+    printf 'no IPv6\n'
+    printf 'no IPv6\n'
+    printf '#fb4934\n'
+fi

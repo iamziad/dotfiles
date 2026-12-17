@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# Pomodoro blocklet for i3blocks
+#
+# Clicks:
+#   left   -> start / pause
+#   middle -> reset everything
+#   right  -> skip to next phase
+#
+# Config (all optional, set in i3blocks config):
+#   WORK_MIN=25 SHORT_MIN=5 LONG_MIN=15 CYCLES=4 AUTO_START=0
+
+WORK_MIN=${WORK_MIN:-25}
+SHORT_MIN=${SHORT_MIN:-5}
+LONG_MIN=${LONG_MIN:-15}
+CYCLES=${CYCLES:-4}          # work sessions before a long break
+AUTO_START=${AUTO_START:-0}  # 1 = next phase starts by itself
+
+STATE="${XDG_RUNTIME_DIR:-/tmp}/i3blocks-pomodoro.state"
+
+now() { printf '%(%s)T' -1; }
+
+dur() {
+    case $1 in
+        work)  echo $((WORK_MIN * 60)) ;;
+        short) echo $((SHORT_MIN * 60)) ;;
+        long)  echo $((LONG_MIN * 60)) ;;
+    esac
+}
+
+reset_state() {
+    PHASE=work
+    STATUS=idle
+    END=0
+    REMAIN=$(dur work)
+    DONE=0
+}
+
+load() {
+    reset_state
+    # shellcheck disable=SC1090
+    [[ -f $STATE ]] && source "$STATE"
+}
+
+save() {
+    printf 'PHASE=%s\nSTATUS=%s\nEND=%s\nREMAIN=%s\nDONE=%s\n' \
+        "$PHASE" "$STATUS" "$END" "$REMAIN" "$DONE" > "$STATE"
+}
+
+notify() {
+    command -v notify-send >/dev/null && notify-send -a Pomodoro -u normal "🍅 Pomodoro" "$1"
+}
+
+# $1 = 1 if the finished work session should count (natural finish), 0 for skip
+next_phase() {
+    if [[ $PHASE == work ]]; then
+        (( $1 )) && DONE=$((DONE + 1))
+        if (( DONE > 0 && DONE % CYCLES == 0 )); then PHASE=long; else PHASE=short; fi
+    else
+        PHASE=work
+    fi
+    REMAIN=$(dur "$PHASE")
+    if (( AUTO_START )); then
+        STATUS=running
+        END=$(( $(now) + REMAIN ))
+    else
+        STATUS=paused
+        END=0
+    fi
+}
+
+load
+
+# ---- handle clicks ----
+case ${BLOCK_BUTTON:-} in
+    1)
+        case $STATUS in
+            running) REMAIN=$((END - $(now))); STATUS=paused ;;
+            *)       END=$(( $(now) + REMAIN )); STATUS=running ;;
+        esac
+        ;;
+    2) reset_state ;;
+    3) next_phase 0 ;;
+esac
+
+# ---- tick ----
+if [[ $STATUS == running ]]; then
+    LEFT=$((END - $(now)))
+    if (( LEFT <= 0 )); then
+        next_phase 1
+        case $PHASE in
+            work)  notify "Break's over" ;;
+            short) notify "Work session done — short break ($SHORT_MIN min)" ;;
+            long)  notify "Long break ($LONG_MIN min)" ;;
+        esac
+        [[ $STATUS == running ]] && LEFT=$((END - $(now))) || LEFT=$REMAIN
+    fi
+else
+    LEFT=$REMAIN
+fi
+
+save
+
+# ---- output ----
+(( LEFT < 0 )) && LEFT=0
+TIME=$(printf '%02d:%02d' $((LEFT / 60)) $((LEFT % 60)))
+
+case $PHASE in
+    work)  ICON="P"; COLOR="#FF5555" ;;
+    short) ICON="B"; COLOR="#50FA7B" ;;
+    long)  ICON="L"; COLOR="#8BE9FD" ;;
+esac
+
+case $STATUS in
+    running) TEXT="$ICON $TIME" ;;
+    paused)  TEXT="$ICON $TIME"; COLOR="#FFFFFF" ;;
+    idle)    TEXT="$ICON $TIME";   COLOR="#FFFFFF" ;;
+esac
+
+echo "$TEXT ($((DONE % CYCLES))/$CYCLES)"   # full_text
+echo "$TEXT"                                 # short_text
+echo "$COLOR"                                # color

@@ -269,13 +269,17 @@
   :bind (("C-c y" . yas-insert-snippet))
   :config (yas-global-mode 1))
 
-(use-package company-statistics
-  :ensure t
-  :after company
-  :config (company-statistics-mode 1))
-
 (use-package company
   :ensure t
+  :preface
+  (defun my/company-sort-exact-match (candidates)
+    "Put candidates that exactly equal the prefix first."
+    (let ((prefix (company-grab-symbol)))
+      (if (and prefix (> (length prefix) 0))
+          (let ((exact   (cl-remove-if-not (lambda (c) (string= c prefix)) candidates))
+                (rest    (cl-remove-if     (lambda (c) (string= c prefix)) candidates)))
+            (append exact rest))
+        candidates)))
   :hook ((prog-mode text-mode) . company-mode)
   :bind (:map company-mode-map
               ("M-<tab>" . company-complete-selection)
@@ -292,9 +296,9 @@
   (company-dabbrev-ignore-case nil)
   (company-dabbrev-other-buffers t)
   (company-dabbrev-code-everywhere t)
-  (company-transformers '(company-sort-by-statistics
-                          company-sort-prefer-same-case-prefix))
-
+  (company-transformers '(company-sort-prefer-same-case-prefix
+                          my/company-sort-exact-match
+                          company-sort-by-backend-importance))
   (company-frontends '(company-pseudo-tooltip-frontend
                        company-preview-if-just-one-frontend))
   (company-backends '((company-capf :with company-dabbrev-code company-yasnippet :separate)
@@ -387,6 +391,8 @@
   :ensure t
   :bind (("C->" . mc/mark-next-like-this)
          ("C-<" . mc/mark-previous-like-this)
+         ("C-c m s n" . mc/skip-to-next-like-this)
+         ("C-c m s p" . mc/skip-to-previous-like-this)
          ("C-c m a" . mc/mark-all-like-this)
          ("C-c m d" . mc/mark-all-dwim))
   :config (setq mc/always-run-for-all t))
@@ -465,6 +471,24 @@ other lines is left untouched."
   "Insert the current date and time at point."
   (interactive)
   (insert (format-time-string "%Y-%m-%d %H:%M:%S")))
+
+(defun my/replace-word-at-point (new-word)
+  "Replace every occurrence of the symbol at point with NEW-WORD in the whole buffer."
+  (interactive
+   (let ((old (thing-at-point 'symbol t)))
+     (unless old (user-error "No word at point"))
+     (list (read-string (format "Replace '%s' with: " old)))))
+  (let* ((old (thing-at-point 'symbol t))
+         (regexp (concat "\\_<" (regexp-quote old) "\\_>"))
+         (case-fold-search nil)
+         (count 0))
+    (save-excursion
+      (goto-char (point-min))
+      (while (re-search-forward regexp nil t)
+        (replace-match new-word t t)
+        (setq count (1+ count))))
+    (message "Replaced %d occurrence(s) of '%s'" count old)))
+(keymap-global-set "M-s r" #'my/replace-word-at-point)
 
 
 ;;; Windows
@@ -566,7 +590,10 @@ other lines is left untouched."
   :custom
   (project-vc-extra-root-markers '(".project" "Makefile" "package.json"))
   (project-compilation-buffer-name-function
-   (lambda (_) (format "*compilation: %s*" (project-name (project-current)))))
+   (lambda (_)
+     (if-let* ((proj (project-current)))
+         (format "*compilation: %s*" (project-name proj))
+       "*compilation*")))
   (project-switch-commands
    '((project-find-file "Find file" ?f)
      (magit-project-status "Magit" ?v)
@@ -800,7 +827,10 @@ other lines is left untouched."
 
 (use-package flymake
   :ensure nil
-  :hook (prog-mode . flymake-mode)
+  :hook ((prog-mode . flymake-mode)
+         (flymake-mode . (lambda ()
+                           (remove-hook 'eldoc-documentation-functions
+                                        #'flymake-eldoc-function t))))
   :custom
   (flymake-show-diagnostics-at-end-of-line nil)
   :config

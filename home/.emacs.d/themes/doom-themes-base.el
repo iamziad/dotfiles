@@ -1578,7 +1578,7 @@
     ((xref-line-number &inherit compilation-line-number))
     ((xref-match &inherit match)))
     ;;;; --- END Package faces ------------------
-    
+
   "TODO")
 
 ;;;; --- Package variables ------------------

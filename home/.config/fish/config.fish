@@ -18,6 +18,7 @@ alias rm 'rm -i'
 alias mvn 'mvn -gs ~/.config/maven/settings.xml'
 
 # abbreviations
+abbr -a dots 'bash ~/.dotfiles/install.sh'
 abbr -a c 'xclip -selection clipboard'
 
 abbr -a gs 'git status'
