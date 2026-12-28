@@ -62,6 +62,7 @@ background contrast. All other values default to \"medium\"."
    (base1      '("#1d2021" "#1d1d1d" "brightblack")) ; bg0_h
    (base2      '("#282828" "#282828" "brightblack")) ; bg0
    (base3      '("#3c3836" "#383838" "brightblack")) ; bg1
+   (base35     '("#504943" "#484848" "brightblack"))
    (base4      '("#665c54" "#5c5c5c" "brightblack")) ; bg3
    (base5      '("#7c6f64" "#6f6f6f" "brightblack")) ; bg4
    (base6      '("#928374" "#909090" "brightblack")) ; gray
@@ -295,10 +296,22 @@ background contrast. All other values default to \"medium\"."
    (which-key-command-description-face   :foreground blue)
    (which-key-local-map-description-face :foreground orange)
   ;;;; icomplete
-  (icomplete-selected-match :background "#504945" :foreground "#ebdbb2"))
+   (icomplete-selected-match :background "#504945" :foreground "#ebdbb2")
+   (icomplete-first-match :foreground "#fabd2f" :weight 'semi-bold))
 
   ;;;; Base theme variable overrides
   ;; ()
   )
+
+(defun my/toggle-doom-gruvbox-hard ()
+  "Toggle between hard and medium Doom Gruvbox variants."
+  (interactive)
+  (setq doom-gruvbox-dark-variant
+        (if (equal doom-gruvbox-dark-variant "hard")
+            nil
+          "hard"))
+  (when (memq 'doom-gruvbox custom-enabled-themes)
+    (disable-theme 'doom-gruvbox)
+    (load-theme 'doom-gruvbox t)))
 
 ;;; doom-gruvbox-theme.el ends here

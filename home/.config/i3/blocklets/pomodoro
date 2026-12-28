@@ -105,9 +105,9 @@ save
 TIME=$(printf '%02d:%02d' $((LEFT / 60)) $((LEFT % 60)))
 
 case $PHASE in
-    work)  ICON="P"; COLOR="#FF5555" ;;
-    short) ICON="B"; COLOR="#50FA7B" ;;
-    long)  ICON="L"; COLOR="#8BE9FD" ;;
+    work)  ICON="Focus"; COLOR="#FF5555" ;;
+    short) ICON="Break"; COLOR="#50FA7B" ;;
+    long)  ICON="Long break"; COLOR="#8BE9FD" ;;
 esac
 
 case $STATUS in

@@ -304,7 +304,7 @@
      :foreground (if (bound-and-true-p -modeline-bright) modeline-bg highlight)
      :inherit 'centaur-tabs-unselected)
     ;;;; company
-    (company-tooltip            :inherit 'tooltip)
+    (company-tooltip            :inherit 'default :background base1)
     (company-tooltip-common                           :foreground highlight :distant-foreground base0 :weight 'bold)
     (company-tooltip-search     :background highlight :foreground bg :distant-foreground fg :weight 'bold)
     (company-tooltip-search-selection :background (doom-darken selection 0.25))
@@ -1531,8 +1531,8 @@
     (which-key-command-description-face   :foreground blue)
     (which-key-local-map-description-face :foreground magenta)
     ;;;; whitespace <built-in>
-    (whitespace-empty    :background base3)
-    (whitespace-space    :foreground base4)
+    (whitespace-empty    :background base35)
+    (whitespace-space    :foreground base35)
     (whitespace-newline  :foreground base4)
     (whitespace-tab
      :foreground base4

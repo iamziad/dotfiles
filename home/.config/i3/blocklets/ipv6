@@ -24,5 +24,5 @@ if [[ -n "$ADDR" ]]; then
 else
     printf 'no IPv6\n'
     printf 'no IPv6\n'
-    printf '#fb4934\n'
+    printf '#ff0000\n'
 fi

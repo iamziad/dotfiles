@@ -4,7 +4,6 @@
 ;;; Packages
 
 (require 'package)
-
 (setq package-archives
       '(("gnu"    . "https://elpa.gnu.org/packages/")
         ("nongnu" . "https://elpa.nongnu.org/nongnu/")
@@ -20,8 +19,7 @@
 (use-package no-littering
   :demand t
   :config
-  (setq custom-file
-        (no-littering-expand-etc-file-name "custom.el"))
+  (setq custom-file (no-littering-expand-etc-file-name "custom.el"))
   (load custom-file t t))
 
 
@@ -54,7 +52,9 @@
    ("C-c b" . view-buffer-other-window)
    ("C-c e" . eshell)
    ("M-F"   . forward-to-word)
-   ("M-B"   . backward-to-word))
+   ("M-B"   . backward-to-word)
+   ("C-c ;" . kmacro-start-macro-or-insert-counter)
+  ("C-c '"  . kmacro-end-or-call-macro))
   :bind*
   (("C-,"     . duplicate-dwim)
    ("C-c C-f" . find-file-other-window)
@@ -71,6 +71,7 @@
   (require-final-newline t)
   (use-short-answers t)
   (use-dialog-box nil)
+  (use-system-tooltips nil)
   (x-gtk-use-system-tooltips nil)
   (initial-major-mode 'fundamental-mode)
   (inhibit-startup-message t)
@@ -176,12 +177,10 @@
   :ensure t
   :init (global-vi-tilde-fringe-mode 1))
 
-(advice-add 'load-theme :before
-            (lambda (&rest _) (mapc #'disable-theme custom-enabled-themes)))
-
 (defun my/apply-theme (dark)
   (let ((theme (if dark 'doom-gruvbox 'modus-operandi)))
-    (unless (custom-theme-enabled-p theme)
+    (unless (eq theme (car custom-enabled-themes))
+      (mapc #'disable-theme (copy-sequence custom-enabled-themes))
       (load-theme theme t))))
 
 (defun my/portal-dark-p (value)
@@ -228,29 +227,40 @@
 
 ;;; Completion
 
-(use-package icomplete
-  :ensure nil
-  :bind (:map icomplete-minibuffer-map
-              ("SPC" . self-insert-command)
-              ("TAB" . icomplete-force-complete)
-              ("C-n" . icomplete-forward-completions)
-              ("C-p" . icomplete-backward-completions)
-              ("RET" . icomplete-force-complete-and-exit)
-              ("C-j" . exit-minibuffer))
-  :hook (after-init . icomplete-mode)
+;; icomplete is very good, but i switched to vertico just for it's multiform feature
+;; (use-package icomplete
+;;   :ensure nil
+;;   :bind (:map icomplete-minibuffer-map
+;;               ("SPC" . self-insert-command)
+;;               ("TAB" . icomplete-force-complete)
+;;               ("C-n" . icomplete-forward-completions)
+;;               ("C-p" . icomplete-backward-completions)
+;;               ("RET" . icomplete-force-complete-and-exit)
+;;               ("C-j" . exit-minibuffer))
+;;   :hook (after-init . icomplete-mode)
+;;   :custom
+;;   (icomplete-vertical-mode 'toggle)
+;;   (icomplete-delay-completions-threshold 0)
+;;   (icomplete-compute-delay 0)
+;;   (icomplete-show-matches-on-no-input t)
+;;   (icomplete-hide-common-prefix nil)
+;;   (icomplete-with-completion-tables t)
+;;   (icomplete-in-buffer t)
+;;   (icomplete-max-delay-chars 0)
+;;   (icomplete-scroll t)
+;;   (icomplete-vertical-in-buffer-adjust-list t)
+;;   (icomplete-vertical-render-prefix-indicator t))
+
+(use-package vertico
+  :demand t
   :custom
-  (icomplete-vertical-mode 'toggle)
-  (icomplete-delay-completions-threshold 0)
-  (icomplete-compute-delay 0)
-  (icomplete-show-matches-on-no-input t)
-  (icomplete-hide-common-prefix nil)
-  (icomplete-separator " | ")
-  (icomplete-with-completion-tables t)
-  (icomplete-in-buffer t)
-  (icomplete-max-delay-chars 0)
-  (icomplete-scroll t)
-  (icomplete-vertical-in-buffer-adjust-list t)
-  (icomplete-vertical-render-prefix-indicator t))
+  (vertico-flat-max-lines 2)
+  (vertico-count 10)
+  (vertico-multiform-commands
+   '((execute-extended-command unobtrusive (face-remapping-alist . nil))))
+  :config
+  (vertico-mode 1)
+  (vertico-multiform-mode 1))
 
 (use-package orderless
   :ensure t
@@ -272,47 +282,33 @@
 (use-package company
   :ensure t
   :preface
-  (defun my/company-sort-exact-match (candidates)
-    "Put candidates that exactly equal the prefix first."
-    (let ((prefix (company-grab-symbol)))
-      (if (and prefix (> (length prefix) 0))
-          (let ((exact   (cl-remove-if-not (lambda (c) (string= c prefix)) candidates))
-                (rest    (cl-remove-if     (lambda (c) (string= c prefix)) candidates)))
-            (append exact rest))
-        candidates)))
-  :hook ((prog-mode text-mode) . company-mode)
-  :bind (:map company-mode-map
-              ("M-<tab>" . company-complete-selection)
-              ("<tab>"   . company-indent-or-complete-common)
-              ("TAB"     . company-indent-or-complete-common)
-              :map company-active-map
-              ("<tab>"   . company-complete-selection)
-              ("TAB"     . company-complete-selection))
+  (defun my/company-show-popup ()
+    (interactive)
+    (company-cancel)
+    (setq-local company-frontends
+                '(company-pseudo-tooltip-frontend
+                  company-echo-metadata-frontend))
+    (company-manual-begin))
+
+  (defun my/company-restore-frontends (&rest _)
+    (kill-local-variable 'company-frontends))
   :custom
-  (company-idle-delay nil)
-  (company-tooltip-align-annotations t)
-  (company-selection-wrap-around t)
-  (company-dabbrev-downcase nil)
-  (company-dabbrev-ignore-case nil)
-  (company-dabbrev-other-buffers t)
-  (company-dabbrev-code-everywhere t)
-  (company-transformers '(company-sort-prefer-same-case-prefix
-                          my/company-sort-exact-match
-                          company-sort-by-backend-importance))
-  (company-frontends '(company-pseudo-tooltip-frontend
-                       company-preview-if-just-one-frontend))
-  (company-backends '((company-capf :with company-dabbrev-code company-yasnippet :separate)
-                      (company-files :with company-yasnippet)
-                      (company-dabbrev :with company-yasnippet :separate)))
+  (company-idle-delay 0.5)
+  (company-minimum-prefix-length 2)
+  (company-frontends
+   '(company-preview-if-just-one-frontend
+     company-echo-metadata-frontend))
+  (company-backends
+   '((company-capf
+      :with company-dabbrev-code company-yasnippet :separate)
+     (company-files :with company-yasnippet)
+     (company-dabbrev :with company-yasnippet :separate)))
   :config
-  (define-advice company-show-doc-buffer (:around (&rest args) prot)
-    (let ((help-window-select nil)
-          (display-buffer-alist nil)
-          (display-buffer-overriding-action
-           '((display-buffer-reuse-mode-window display-buffer-below-selected)
-             (window-height . 0.4)
-             (post-command-select-window . nil))))
-      (apply args))))
+  (global-company-mode 1)
+  (add-hook 'company-after-completion-hook #'my/company-restore-frontends)
+  (dolist (map (list company-mode-map company-active-map))
+    (define-key map (kbd "M-<tab>") #'my/company-show-popup)
+    (define-key map (kbd "C-M-i") #'my/company-show-popup)))
 
 (use-package company-posframe
   :ensure t
@@ -376,7 +372,7 @@
   :hook (prog-mode . whitespace-mode)
   :custom
   (whitespace-style
-   '(face tabs trailing space-before-tab newline indentation empty space-after-tab tab-mark))
+   '(face tabs spaces trailing space-before-tab newline indentation empty space-after-tab tab-mark))
   :config
   (add-hook 'before-save-hook #'delete-trailing-whitespace))
 
@@ -412,11 +408,18 @@
   (advice-add 'move-text-up :after 'indent-region-advice)
   (advice-add 'move-text-down :after 'indent-region-advice))
 
+
 (use-package jinx
   :ensure t
-  :hook (emacs-startup . global-jinx-mode)
+  :hook ((text-mode . jinx-mode)
+         (org-mode . jinx-mode)
+         (markdown-mode . jinx-mode)
+         (git-commit-mode . jinx-mode)
+         (message-mode . jinx-mode)
+         (conf-mode . jinx-mode))
   :bind ("M-$" . jinx-correct)
-  :custom (jinx-languages "en_US ar"))
+  :custom
+  (jinx-languages "en_US ar"))
 
 (use-package nocomments-mode
   :ensure t
@@ -611,6 +614,11 @@ other lines is left untouched."
   (compilation-ask-about-save nil)
   (compilation-always-kill t)
   :config
+  (setq compilation-buffer-name-function
+        (lambda (mode)
+          (format "*%s: %s*"
+                  (downcase mode)
+                  (abbreviate-file-name default-directory))))
   (setq compilation-environment '("TERM=xterm-256color" "FORCE_COLOR=1"))
   (add-hook 'compilation-filter-hook #'ansi-color-compilation-filter))
 
@@ -874,7 +882,6 @@ other lines is left untouched."
 
 (use-package breadcrumb
   :vc (:url "https://github.com/joaotavora/breadcrumb.git" :rev :newest)
-  :hook ((java-mode java-ts-mode) . breadcrumb-local-mode)
   :config
   (setq-default frame-title-format
                 '(:eval (when (fboundp 'bc--header-line)
@@ -1034,6 +1041,10 @@ other lines is left untouched."
 
 (use-package web-mode
   :mode "\\.html?\\'"
+  :bind (:map web-mode-map ("M-n" . web-mode-element-next)
+              ("M-p" . web-mode-element-previous))
+  :config
+  (setq web-mode-enable-current-element-highlight t)
   :custom
   (web-mode-markup-indent-offset 2)
   (web-mode-css-indent-offset 2)
@@ -1043,6 +1054,7 @@ other lines is left untouched."
   :hook ((html-ts-mode sgml-mode css-ts-mode css-mode
                        js-jsx-mode js-ts-mode tsx-ts-mode web-mode)
          . emmet-mode)
+  :hook (emmet-mode . emmet-preview-mode)
   :bind (:map emmet-mode-keymap ("C-." . emmet-expand-line))
   :custom (emmet-move-cursor-between-quotes t)
   :config
