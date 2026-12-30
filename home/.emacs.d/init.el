@@ -42,28 +42,9 @@
                   tool-bar-mode
                   scroll-bar-mode))
     (funcall mode -1))
-  :bind
-  (("C-g"   . my/keyboard-quit-dwim)
-   ("M-;"   . comment-line)
-   ("C-M-="   . mark-sexp)
-   ("C-c r" . point-to-register)
-   ("C-c j" . jump-to-register)
-   ("C-c f" . find-file-at-point)
-   ("C-c b" . view-buffer-other-window)
-   ("C-c e" . eshell)
-   ("M-F"   . forward-to-word)
-   ("M-B"   . backward-to-word)
-   ("C-c ;" . kmacro-start-macro-or-insert-counter)
-  ("C-c '"  . kmacro-end-or-call-macro))
-  :bind*
-  (("C-,"     . duplicate-dwim)
-   ("C-c C-f" . find-file-other-window)
-   ("C-c k"   . kill-buffer-and-window)
-   ("C-<tab>" . mode-line-other-buffer))
   :custom
   (mode-line-collapse-minor-modes
    '(not flymake-mode eglot--managed-mode hs-minor-mode text-scale-mode defining-kbd-macro))
-
   (create-lockfiles nil)
   (make-backup-files t)
   (shift-select-mode nil)
@@ -109,7 +90,24 @@
                   repeat-mode
                   global-visual-line-mode
                   context-menu-mode))
-    (funcall mode 1)))
+    (funcall mode 1))
+  :bind
+  (("C-g"   . my/keyboard-quit-dwim)
+   ("M-;"   . comment-line)
+   ("C-M-=" . mark-sexp)
+   ("C-c r" . point-to-register)
+   ("C-c j" . jump-to-register)
+   ("C-c f" . find-file-at-point)
+   ("C-c b" . view-buffer-other-window)
+   ("M-F"   . forward-to-word)
+   ("M-B"   . backward-to-word)
+   ("C-c ;" . kmacro-start-macro-or-insert-counter)
+   ("C-c '"  . kmacro-end-or-call-macro))
+  :bind*
+  (("C-,"     . duplicate-dwim)
+   ("C-c C-f" . find-file-other-window)
+   ("C-c k"   . kill-buffer-and-window)
+   ("C-<tab>" . mode-line-other-buffer)))
 
 (use-package autorevert
   :ensure nil
@@ -162,6 +160,22 @@
                 ("\\.project\\'"      . nxml-mode)
                 ("\\.classpath\\'"    . nxml-mode))
               auto-mode-alist))
+
+
+;;; Fonts
+(defun my/setup-fonts ()
+  (when (display-graphic-p)
+    (let ((mono-spaced-font "Iosevka")
+          (proportionately-spaced-font "Noto Sans Display"))
+      (set-face-attribute 'default nil :family mono-spaced-font :height 135)
+      (set-face-attribute 'fixed-pitch nil :family mono-spaced-font :height 1.0)
+      (set-face-attribute 'variable-pitch nil :family proportionately-spaced-font :height 1.0)
+      (set-face-attribute 'tooltip nil :family mono-spaced-font :height 1.2))
+    (set-fontset-font t 'arabic (font-spec :family "Noto Sans Arabic") nil 'prepend)))
+
+(if (daemonp)
+    (add-hook 'server-after-make-frame-hook #'my/setup-fonts)
+  (add-hook 'emacs-startup-hook #'my/setup-fonts))
 
 
 ;;; Appearance
@@ -227,30 +241,6 @@
 
 ;;; Completion
 
-;; icomplete is very good, but i switched to vertico just for it's multiform feature
-;; (use-package icomplete
-;;   :ensure nil
-;;   :bind (:map icomplete-minibuffer-map
-;;               ("SPC" . self-insert-command)
-;;               ("TAB" . icomplete-force-complete)
-;;               ("C-n" . icomplete-forward-completions)
-;;               ("C-p" . icomplete-backward-completions)
-;;               ("RET" . icomplete-force-complete-and-exit)
-;;               ("C-j" . exit-minibuffer))
-;;   :hook (after-init . icomplete-mode)
-;;   :custom
-;;   (icomplete-vertical-mode 'toggle)
-;;   (icomplete-delay-completions-threshold 0)
-;;   (icomplete-compute-delay 0)
-;;   (icomplete-show-matches-on-no-input t)
-;;   (icomplete-hide-common-prefix nil)
-;;   (icomplete-with-completion-tables t)
-;;   (icomplete-in-buffer t)
-;;   (icomplete-max-delay-chars 0)
-;;   (icomplete-scroll t)
-;;   (icomplete-vertical-in-buffer-adjust-list t)
-;;   (icomplete-vertical-render-prefix-indicator t))
-
 (use-package vertico
   :demand t
   :custom
@@ -281,6 +271,25 @@
 
 (use-package company
   :ensure t
+  :custom
+  (company-idle-delay 0.1)
+  (company-minimum-prefix-length 2)
+  (company-frontends '(company-preview-common-frontend
+                       company-echo-metadata-frontend))
+  (company-backends
+   '((company-capf
+      :with company-dabbrev-code company-yasnippet :separate)
+     (company-files :with company-yasnippet)
+     (company-dabbrev :with company-yasnippet :separate)))
+  (company-transformers '(company-sort-prefer-same-case-prefix
+                          my/company-sort-exact-match
+                          company-sort-by-backend-importance))
+  :config
+  (global-company-mode 1)
+  (add-hook 'company-after-completion-hook #'my/company-restore-frontends)
+  (dolist (map (list company-mode-map company-active-map))
+    (define-key map (kbd "M-<tab>") #'my/company-show-popup)
+    (define-key map (kbd "C-M-i") #'my/company-show-popup))
   :preface
   (defun my/company-show-popup ()
     (interactive)
@@ -292,23 +301,13 @@
 
   (defun my/company-restore-frontends (&rest _)
     (kill-local-variable 'company-frontends))
-  :custom
-  (company-idle-delay 0.5)
-  (company-minimum-prefix-length 2)
-  (company-frontends
-   '(company-preview-if-just-one-frontend
-     company-echo-metadata-frontend))
-  (company-backends
-   '((company-capf
-      :with company-dabbrev-code company-yasnippet :separate)
-     (company-files :with company-yasnippet)
-     (company-dabbrev :with company-yasnippet :separate)))
-  :config
-  (global-company-mode 1)
-  (add-hook 'company-after-completion-hook #'my/company-restore-frontends)
-  (dolist (map (list company-mode-map company-active-map))
-    (define-key map (kbd "M-<tab>") #'my/company-show-popup)
-    (define-key map (kbd "C-M-i") #'my/company-show-popup)))
+
+  (defun my/company-sort-exact-match (candidates)
+    "Prioritize candidates exactly matching the prefix."
+    (let ((prefix (company-grab-symbol)))
+      (if (member prefix candidates)
+          (cons prefix (remove prefix candidates))
+        candidates))))
 
 (use-package company-posframe
   :ensure t
@@ -321,9 +320,11 @@
 
 (use-package prog-mode
   :ensure nil
-  :config
-  (font-lock-add-keywords
-   nil '(("\\<\\(TODO\\|FIXME\\|HACK\\|XXX\\)\\>" 1 'warning prepend))))
+  :preface
+  (defun my/highlight-todos ()
+    (font-lock-add-keywords
+     nil '(("\\<\\(TODO\\|FIXME\\|HACK\\|XXX\\)\\>" 1 'warning prepend))))
+  :hook (prog-mode . my/highlight-todos))
 
 (use-package syntax-subword
   :ensure t
@@ -351,7 +352,6 @@
     "A" #'hs-show-all
     "l" #'hs-hide-level
     "t" #'hs-toggle-hiding)
-
   (keymap-set hs-minor-mode-map "C-c h" my/hs-map))
 
 (defun my/yank-indent-advice (&rest _args)
@@ -372,7 +372,7 @@
   :hook (prog-mode . whitespace-mode)
   :custom
   (whitespace-style
-   '(face tabs spaces trailing space-before-tab newline indentation empty space-after-tab tab-mark))
+   '(face tabs spaces trailing space-before-tab newline indentation empty space-after-tab tab-mark space-mark))
   :config
   (add-hook 'before-save-hook #'delete-trailing-whitespace))
 
@@ -389,6 +389,8 @@
          ("C-<" . mc/mark-previous-like-this)
          ("C-c m s n" . mc/skip-to-next-like-this)
          ("C-c m s p" . mc/skip-to-previous-like-this)
+         ("C-c m e b" . mc/edit-beginnings-of-lines)
+         ("C-c m e e" . mc/edit-ends-of-lines)
          ("C-c m a" . mc/mark-all-like-this)
          ("C-c m d" . mc/mark-all-dwim))
   :config (setq mc/always-run-for-all t))
@@ -408,15 +410,10 @@
   (advice-add 'move-text-up :after 'indent-region-advice)
   (advice-add 'move-text-down :after 'indent-region-advice))
 
-
 (use-package jinx
   :ensure t
-  :hook ((text-mode . jinx-mode)
-         (org-mode . jinx-mode)
-         (markdown-mode . jinx-mode)
-         (git-commit-mode . jinx-mode)
-         (message-mode . jinx-mode)
-         (conf-mode . jinx-mode))
+  :hook ((git-commit-mode . jinx-mode)
+         (message-mode . jinx-mode))
   :bind ("M-$" . jinx-correct)
   :custom
   (jinx-languages "en_US ar"))
@@ -505,7 +502,6 @@ other lines is left untouched."
       (window-height . 0.35)
       (side . bottom)
       (slot . 0))
-
      ("\\*\\(Ibuffer\\)\\*"
       (display-buffer-in-side-window)
       (window-width . 100)
@@ -515,12 +511,6 @@ other lines is left untouched."
 (use-package windmove
   :ensure nil
   :config
-  (windmove-default-keybindings)
-  (with-eval-after-load 'org
-    (add-hook 'org-shiftup-final-hook #'windmove-up)
-    (add-hook 'org-shiftdown-final-hook #'windmove-down)
-    (add-hook 'org-shiftleft-final-hook #'windmove-left)
-    (add-hook 'org-shiftright-final-hook #'windmove-right))
   (defvar-keymap my/window-map
     :repeat t
     "h" #'windmove-left
@@ -607,8 +597,6 @@ other lines is left untouched."
 
 (use-package compile
   :ensure nil
-  :bind (("C-c c" . compile)
-         ("C-c C" . recompile))
   :custom
   (compilation-scroll-output 'first-error)
   (compilation-ask-about-save nil)
@@ -653,10 +641,6 @@ other lines is left untouched."
   :config
   (keymap-set magit-mode-map "." #'magit-diff-toggle-refine-hunk)
 
-  (defun git ()
-    (interactive)
-    (call-interactively 'magit-git-command-topdir))
-
   (defun my/magit-status ()
     "Open `magit-status' and jump to current file if visiting one in a Git repo."
     (interactive)
@@ -700,11 +684,7 @@ other lines is left untouched."
          (after-init . ghostel-comint-global-mode)
          (after-init . ghostel-shell-command-global-mode)
          (eshell-load . ghostel-eshell-visual-command-mode))
-  :bind ("C-x m" . ghostel)
   :config
-  (require 'ghostel-eshell)
-  (require 'ghostel-compile)
-  (require 'ghostel-comint)
   (add-to-list 'ghostel-eval-cmds
                '("magit-status-setup-buffer" magit-status-setup-buffer)))
 
@@ -808,6 +788,26 @@ other lines is left untouched."
 (keymap-global-set "C-c o" my/org-map)
 
 
+;;; Note Taking
+
+(use-package denote
+  :ensure t
+  :hook (dired-mode . denote-dired-mode)
+  :bind
+  (("C-c n n" . denote)
+   ("C-c n f" . denote-open-or-create)
+   ("C-c n r" . denote-rename-file)
+   ("C-c n l" . denote-link)
+   ("C-c n b" . denote-backlinks)
+   ("C-c n d" . denote-dired)
+   ("C-c n g" . denote-grep))
+  :custom
+  (denote-prompts '(subdirectory title keywords))
+  (denote-directory (expand-file-name "~/Documents/notes/"))
+  :config
+  (denote-rename-buffer-mode 1))
+
+
 ;;; Development
 
 (use-package eldoc
@@ -899,6 +899,10 @@ other lines is left untouched."
   :hook (markdown-mode . outline-minor-mode)
   :custom-face (markdown-code-face ((t (:inherit default)))))
 
+(use-package format-all
+  :bind
+  ("C-c =" . format-all-region-or-buffer))
+
 
 ;;; Emacs Lisp
 
@@ -935,35 +939,10 @@ other lines is left untouched."
                      (other . "k&r")))
   :bind (:map c-mode-base-map ("C-c m b" . my/mark-function-body)))
 
-(add-hook 'makefile-mode-hook (lambda () (setq-local indent-tabs-mode t)))
+(defun my/enable-tabs ()
+  (setq-local indent-tabs-mode t))
 
-;; Formatting
-(defun my/clang-format-buffer ()
-  (interactive)
-  (let ((bin (executable-find "clang-format")))
-    (unless bin
-      (user-error "Can't find `%s' in PATH" "clang-format"))
-    (let ((src (current-buffer))
-          (out (generate-new-buffer " *clang-format-output*"))
-          (err-file (make-temp-file "clang-format-err"))
-          (file (or buffer-file-name (buffer-name))))
-      (unwind-protect
-          (let ((status (call-process-region
-                         (point-min) (point-max) bin
-                         nil (list out err-file) nil
-                         "--assume-filename" file)))
-            (if (zerop status)
-                (with-current-buffer src
-                  (replace-buffer-contents out))
-              (user-error "clang-format failed: %s"
-                          (with-temp-buffer
-                            (insert-file-contents err-file)
-                            (string-trim (buffer-string))))))
-        (kill-buffer out)
-        (delete-file err-file)))))
-
-(with-eval-after-load 'cc-mode
-  (define-key c-mode-map (kbd "C-c =") #'my/clang-format-buffer))
+(add-hook 'makefile-mode-hook #'my/enable-tabs)
 
 
 ;;; Java
@@ -974,14 +953,6 @@ other lines is left untouched."
 
 (use-package java-kit
   :vc (:url "https://github.com/LuciusChen/java-kit" :rev :newest)
-  :commands (java-kit-mode)
-  :hook ((java-mode java-ts-mode) .
-         (lambda ()
-           (local-set-key (kbd "C-c l") #'java-kit-mode)))
-  :bind (:map java-kit-mode-map
-              ("C-c t t" . java-kit-test)
-              ("C-c t u" . java-kit-run-test)
-              ("C-c t d" . java-kit-debug-test))
   :config
   (setopt java-kit-jdtls-jvm-arguments '("-Xmx4G" "-XX:+UseStringDeduplication"))
   (let* ((pattern (expand-file-name
@@ -994,33 +965,6 @@ other lines is left untouched."
 (use-package jarchive
   :ensure t
   :hook (after-init . jarchive-setup))
-
-;; Formatting
-(defun my/java-format-buffer ()
-  (interactive)
-  (let ((bin (executable-find "google-java-format")))
-    (unless bin
-      (user-error "Can't find `%s' in PATH" "google-java-format"))
-    (let ((src (current-buffer))
-          (out (generate-new-buffer " *gjf-output*"))
-          (err-file (make-temp-file "gjf-err")))
-      (unwind-protect
-          (let ((status (call-process-region
-                         (point-min) (point-max) bin
-                         nil (list out err-file) nil
-                         "--aosp" "-")))
-            (if (zerop status)
-                (with-current-buffer src
-                  (replace-buffer-contents out))
-              (user-error "google-java-format failed: %s"
-                          (with-temp-buffer
-                            (insert-file-contents err-file)
-                            (string-trim (buffer-string))))))
-        (kill-buffer out)
-        (delete-file err-file)))))
-
-(with-eval-after-load 'cc-mode
-  (define-key java-mode-map (kbd "C-c =") #'my/java-format-buffer))
 
 
 ;;; Web
@@ -1086,38 +1030,6 @@ other lines is left untouched."
                '((mhtml-mode html-mode web-mode html-ts-mode sgml-mode)
                  "rass" "--" "vscode-html-language-server" "--stdio"
                  "--" "tailwindcss-language-server" "--stdio")))
-
-;; Formatting
-(defun my/prettier-format-buffer ()
-  (interactive)
-  (let ((bin (executable-find "prettier")))
-    (unless bin
-      (user-error "Can't find `%s' in PATH" "prettier"))
-    (let ((src (current-buffer))
-          (out (generate-new-buffer " *prettier-output*"))
-          (err-file (make-temp-file "prettier-err"))
-          (file (or buffer-file-name (buffer-name))))
-      (unwind-protect
-          (let ((status (call-process-region
-                         (point-min) (point-max) bin
-                         nil (list out err-file) nil
-                         "--stdin-filepath" file)))
-            (if (zerop status)
-                (with-current-buffer src
-                  (replace-buffer-contents out))
-              (user-error "prettier failed: %s"
-                          (with-temp-buffer
-                            (insert-file-contents err-file)
-                            (string-trim (buffer-string))))))
-        (kill-buffer out)
-        (delete-file err-file)))))
-
-(dolist (hook '(js-mode-hook js-ts-mode-hook
-                             typescript-ts-mode-hook tsx-ts-mode-hook
-                             css-mode-hook css-ts-mode-hook
-                             json-ts-mode-hook
-                             html-mode-hook mhtml-mode-hook web-mode-hook))
-  (add-hook hook (lambda () (local-set-key (kbd "C-c =") #'my/prettier-format-buffer))))
 
 (use-package know-your-http-well
   :ensure t)
