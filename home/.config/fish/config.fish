@@ -41,3 +41,6 @@ abbr -a ed 'ect .'
 abbr -a emacs-kill "emacsclient -e '(kill-emacs)'"
 abbr -a emacs-start 'emacs --daemon'
 abbr -a emacs-reload "emacsclient -e '(kill-emacs)' 2>/dev/null; sleep 0.3; emacs --daemon"
+
+# opencode
+fish_add_path /home/ziad/.opencode/bin

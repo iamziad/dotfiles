@@ -2,6 +2,8 @@
 Xcursor.theme: Adwaita
 Xcursor.size: 24
 
+! ----------- Xterm ----------- !
+
 ! Font
 XTerm*faceName: Iosevka
 XTerm*faceSize: 14

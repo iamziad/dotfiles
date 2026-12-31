@@ -4,7 +4,7 @@ set $mod Mod4
 # Xresources
 exec_always --no-startup-id xrdb -load "$HOME/.Xresources"
 
-set $TERM xterm
+set $TERM alacritty || xterm
 set $LAUNCHER i3-dmenu-desktop --dmenu="dmenu -i -fn monospace:size=11"
 set $BAR i3blocks
 set $SCRIPT ~/.local/bin
@@ -88,7 +88,7 @@ for_window [window_role="task_dialog"] floating enable
 for_window [window_type="dialog"] floating enable
 
 # Scratchpads
-for_window [instance="spterm"] floating enable, resize set 1000 600, move position center, move scratchpad, border pixel 3
+for_window [instance="spterm"] floating enable, move scratchpad, border pixel 3
 
 # Focus
 bindsym $mod+h focus left
@@ -222,5 +222,5 @@ bindsym $mod+Control+Print exec --no-startup-id $SCRIPT/my-screenshot select sav
 
 # Scratchpad
 bindsym $mod+Shift+minus move scratchpad
-bindsym $mod+minus [instance="^(?!spterm$).*"] scratchpad show
-bindsym $mod+m exec i3-msg '[instance="spterm"] scratchpad show' || exec xterm -name spterm -e tmux new-session -A -s scratch
+bindsym $mod+minus [class="^(?!spterm$).*"] scratchpad show
+bindsym $mod+m exec i3-msg '[class="spterm"] scratchpad show' || exec alacritty -o "window.opacity=0.95" --class spterm -e tmux new-session -A -s scratch

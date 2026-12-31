@@ -1,6 +1,27 @@
 ;; -*- lexical-binding: t; -*-
 
 
+;;; Macros
+
+(defmacro after (feature &rest forms)
+  "Run FORMS after FEATURE is loaded."
+  (declare (indent 1) (debug t))
+  `(,(if (or (not (bound-and-true-p byte-compile-current-file))
+             (if (symbolp feature)
+                 (require feature nil :no-error)
+               (load feature :no-message :no-error)))
+         #'progn
+       #'with-no-warnings)
+    (with-eval-after-load ',feature ,@forms)))
+
+(defmacro use-feature (name &rest args)
+  "Like `use-package', but for built-in or local features."
+  (declare (indent 1))
+  `(use-package ,name
+     :ensure nil
+     ,@args))
+
+
 ;;; Packages
 
 (require 'package)
@@ -25,75 +46,51 @@
 
 ;;; Core
 
-(use-package emacs
-  :ensure nil
-  :demand t
-  :init
-  (defun my/keyboard-quit-dwim ()
-    "Better C-g."
-    (interactive)
-    (cond
-     ((region-active-p) (keyboard-quit))
-     ((derived-mode-p 'completion-list-mode) (delete-completion-window))
-     ((> (minibuffer-depth) 0) (abort-recursive-edit))
-     (t (keyboard-quit))))
-
-  (dolist (mode '(menu-bar-mode
-                  tool-bar-mode
-                  scroll-bar-mode))
-    (funcall mode -1))
+(use-feature emacs
   :custom
-  (mode-line-collapse-minor-modes
-   '(not flymake-mode eglot--managed-mode hs-minor-mode text-scale-mode defining-kbd-macro))
-  (create-lockfiles nil)
-  (make-backup-files t)
-  (shift-select-mode nil)
-  (delete-by-moving-to-trash t)
-  (require-final-newline t)
+  ;; Startup
+  (initial-major-mode 'fundamental-mode)
+  (initial-scratch-message nil)
+  (inhibit-startup-message t)
+  ;; UI
   (use-short-answers t)
   (use-dialog-box nil)
-  (use-system-tooltips nil)
-  (x-gtk-use-system-tooltips nil)
-  (initial-major-mode 'fundamental-mode)
-  (inhibit-startup-message t)
-  (initial-scratch-message nil)
   (custom-safe-themes t)
-  (ring-bell-function #'ignore)
+  (cursor-in-non-selected-windows nil)
+  (switch-to-buffer-obey-display-actions t)
+  ;; Mode Line
+  (mode-line-collapse-minor-modes
+   '(not flymake-mode eglot--managed-mode hs-minor-mode
+         text-scale-mode defining-kbd-macro))
+  ;; Scrolling
   (scroll-margin 5)
   (scroll-conservatively 101)
-  (scroll-preserve-screen-position 1)
+  ;; Editing
+  (indent-tabs-mode nil)
+  (tab-width 4)
+  (tab-always-indent t)
+  (sentence-end-double-space nil)
+  (shift-select-mode nil)
   (save-interprogram-paste-before-kill t)
-  (switch-to-buffer-obey-display-actions t)
-  (completion-ignore-case t)
-  (tab-always-indent 'complete)
+  (duplicate-line-final-position 1)
+  (duplicate-region-final-position 1)
+  (default-input-method "arabic")
   :config
-  (setq backup-directory-alist
-        `(("." . ,(expand-file-name "backups/" user-emacs-directory))))
-
-  (setq-default indent-tabs-mode nil
-                tab-width 4
-                sentence-end-double-space nil
-                cursor-in-non-selected-windows nil
-                default-input-method "arabic"
-                duplicate-line-final-position 1
-                duplicate-region-final-position 1)
-
   (dolist (mode '(delete-selection-mode
-                  column-number-mode
                   electric-pair-mode
-                  show-paren-mode
+                  column-number-mode
+                  global-visual-line-mode
                   global-so-long-mode
+                  context-menu-mode
+                  repeat-mode
+                  winner-mode
+                  ;; history
                   save-place-mode
                   savehist-mode
-                  recentf-mode
-                  winner-mode
-                  repeat-mode
-                  global-visual-line-mode
-                  context-menu-mode))
+                  recentf-mode))
     (funcall mode 1))
   :bind
-  (("C-g"   . my/keyboard-quit-dwim)
-   ("M-;"   . comment-line)
+  (("M-;"   . comment-line)
    ("C-M-=" . mark-sexp)
    ("C-c r" . point-to-register)
    ("C-c j" . jump-to-register)
@@ -109,32 +106,18 @@
    ("C-c k"   . kill-buffer-and-window)
    ("C-<tab>" . mode-line-other-buffer)))
 
-(use-package autorevert
-  :ensure nil
-  :hook (emacs-startup-hook . global-auto-revert-mode)
-  :custom
-  (auto-revert-remote-files nil)
-  (auto-revert-verbose t)
-  (auto-revert-avoid-polling nil)
-  (auto-revert-interval 1.5)
-  (auto-revert-stop-on-user-input t)
-  (global-auto-revert-non-file-buffers t))
+(defun my/keyboard-quit-dwim ()
+  "Do the right thing on \\`C-g'."
+  (interactive)
+  (cond
+   ((region-active-p) (keyboard-quit))
+   ((derived-mode-p 'completion-list-mode) (delete-completion-window))
+   ((> (minibuffer-depth) 0) (abort-recursive-edit))
+   (t (keyboard-quit))))
 
-(define-advice revert-buffer (:around (fn &rest args) goto-change)
-  (let* ((old (buffer-substring-no-properties (point-min) (point-max)))
-         (result (apply fn args))
-         (m (compare-strings old nil nil
-                             (buffer-substring-no-properties (point-min) (point-max))
-                             nil nil)))
-    (when (integerp m)
-      (let ((pos (+ (point-min) (1- (abs m)))))
-        (goto-char pos)
-        (dolist (win (get-buffer-window-list nil nil t))
-          (set-window-point win pos))))
-    result))
+(define-key global-map (kbd "C-g") #'my/keyboard-quit-dwim)
 
-(use-package which-key
-  :ensure nil
+(use-feature which-key
   :hook (after-init-hook . which-key-mode)
   :custom
   (which-key-separator " ")
@@ -152,17 +135,9 @@
     "C-x t" "tab-bar"
     "M-s" "search-map"))
 
-(setq auto-mode-alist
-      (append '(("\\.env\\'"          . conf-mode)
-                ("\\.gitignore\\'"    . conf-mode)
-                ("\\.clang-format\\'" . conf-mode)
-                ("\\.vimrc\\'"        . conf-mode)
-                ("\\.project\\'"      . nxml-mode)
-                ("\\.classpath\\'"    . nxml-mode))
-              auto-mode-alist))
-
 
 ;;; Fonts
+
 (defun my/setup-fonts ()
   (when (display-graphic-p)
     (let ((mono-spaced-font "Iosevka")
@@ -180,8 +155,7 @@
 
 ;;; Appearance
 
-(use-package display-line-numbers
-  :ensure nil
+(use-feature display-line-numbers
   :hook ((prog-mode text-mode conf-mode) . display-line-numbers-mode)
   :custom
   (display-line-numbers-width 3)
@@ -234,9 +208,51 @@
         (mapc #'disable-theme custom-enabled-themes)
         (load-theme theme t)))))
 
-(use-package emacs-solo-olivetti
-  :ensure nil
+(use-feature emacs-solo-olivetti
   :load-path "lisp")
+
+
+;;; Files
+
+(use-feature files
+  :custom
+  (backup-directory-alist
+   `(("." . ,(expand-file-name "backups/" user-emacs-directory))))
+  (create-lockfiles nil)
+  (require-final-newline t)
+  (delete-by-moving-to-trash t)
+  :config
+  (setq auto-mode-alist
+        (append '(("\\.env\\'"          . conf-mode)
+                  ("\\.gitignore\\'"    . conf-mode)
+                  ("\\.clang-format\\'" . conf-mode)
+                  ("\\.vimrc\\'"        . conf-mode)
+                  ("\\.project\\'"      . nxml-mode)
+                  ("\\.classpath\\'"    . nxml-mode))
+                auto-mode-alist)))
+
+(use-feature autorevert
+  :hook (emacs-startup-hook . global-auto-revert-mode)
+  :custom
+  (auto-revert-remote-files nil)
+  (auto-revert-verbose t)
+  (auto-revert-avoid-polling nil)
+  (auto-revert-interval 1.5)
+  (auto-revert-stop-on-user-input t)
+  (global-auto-revert-non-file-buffers t))
+
+(define-advice revert-buffer (:around (fn &rest args) goto-change)
+  (let* ((old (buffer-substring-no-properties (point-min) (point-max)))
+         (result (apply fn args))
+         (m (compare-strings old nil nil
+                             (buffer-substring-no-properties (point-min) (point-max))
+                             nil nil)))
+    (when (integerp m)
+      (let ((pos (+ (point-min) (1- (abs m)))))
+        (goto-char pos)
+        (dolist (win (get-buffer-window-list nil nil t))
+          (set-window-point win pos))))
+    result))
 
 
 ;;; Completion
@@ -258,9 +274,7 @@
   (completion-styles '(orderless basic))
   (completion-category-defaults nil)
   (completion-category-overrides '((file (styles partial-completion))))
-  (completion-pcm-leading-wildcard t)
-  ;; (orderless-matching-styles '(orderless-literal orderless-regexp orderless-flex))
-  )
+  (completion-pcm-leading-wildcard t))
 
 (use-package yasnippet
   :ensure t
@@ -271,43 +285,50 @@
 
 (use-package company
   :ensure t
+  :if (package-installed-p 'company)
+  :demand t
   :custom
-  (company-idle-delay 0.1)
+  (company-idle-delay 0.2)
   (company-minimum-prefix-length 2)
-  (company-frontends '(company-preview-common-frontend
-                       company-echo-metadata-frontend))
+  (company-selection-wrap-around t)
+  (company-global-minibuffer nil)
+  (company-frontends '(company-preview-frontend))
   (company-backends
-   '((company-capf
-      :with company-dabbrev-code company-yasnippet :separate)
+   '((company-capf :with company-dabbrev-code company-yasnippet :separate)
      (company-files :with company-yasnippet)
      (company-dabbrev :with company-yasnippet :separate)))
-  (company-transformers '(company-sort-prefer-same-case-prefix
-                          my/company-sort-exact-match
-                          company-sort-by-backend-importance))
+  (company-transformers '(company-sort-by-backend-importance
+                          company-sort-prefer-same-case-prefix
+                          company-sort-by-occurrence))
+  :bind (:map company-active-map
+              ("TAB"     . company-complete-selection)
+              ("<tab>"   . company-complete-selection)
+              ("M-<tab>" . my/company-popup)
+              ("M-TAB"   . my/company-popup)
+              ("M-/"     . my/company-popup))
   :config
+  (add-hook 'company-after-completion-hook #'my/company-restore-inline-frontends)
   (global-company-mode 1)
-  (add-hook 'company-after-completion-hook #'my/company-restore-frontends)
-  (dolist (map (list company-mode-map company-active-map))
-    (define-key map (kbd "M-<tab>") #'my/company-show-popup)
-    (define-key map (kbd "C-M-i") #'my/company-show-popup))
   :preface
-  (defun my/company-show-popup ()
-    (interactive)
-    (company-cancel)
-    (setq-local company-frontends
-                '(company-pseudo-tooltip-frontend
-                  company-echo-metadata-frontend))
-    (company-manual-begin))
-
-  (defun my/company-restore-frontends (&rest _)
+  (defun my/company-restore-inline-frontends (&rest _)
+    "Drop the local popup frontends, falling back to the inline-only default."
     (kill-local-variable 'company-frontends))
 
-  (defun my/company-sort-exact-match (candidates)
-    "Prioritize candidates exactly matching the prefix."
-    (let ((prefix (company-grab-symbol)))
-      (if (member prefix candidates)
-          (cons prefix (remove prefix candidates))
-        candidates))))
+  (defun my/company-popup ()
+    "Show Company's popup for the current completion, starting one if needed."
+    (interactive)
+    (unless (fboundp 'company-mode)
+      (user-error "Company is not installed"))
+    (unless (bound-and-true-p company-mode)
+      (company-mode 1))
+    (setq-local company-frontends
+                '(company-pseudo-tooltip-frontend company-preview-frontend))
+    (if company-candidates
+        (company-call-frontends 'show)
+      (company-manual-begin))
+    (if company-candidates
+        (company-call-frontends 'post-command)
+      (my/company-restore-inline-frontends))))
 
 (use-package company-posframe
   :ensure t
@@ -317,14 +338,6 @@
 
 
 ;;; Editing
-
-(use-package prog-mode
-  :ensure nil
-  :preface
-  (defun my/highlight-todos ()
-    (font-lock-add-keywords
-     nil '(("\\<\\(TODO\\|FIXME\\|HACK\\|XXX\\)\\>" 1 'warning prepend))))
-  :hook (prog-mode . my/highlight-todos))
 
 (use-package syntax-subword
   :ensure t
@@ -338,8 +351,7 @@
          ("M-u" . syntax-subword-upcase)
          ("M-l" . syntax-subword-downcase)))
 
-(use-package hideshow
-  :ensure nil
+(use-feature hideshow
   :bind (:map hs-minor-mode-map
               ("C-c @" . nil))
   :config
@@ -367,8 +379,7 @@
 (advice-add 'yank :after #'my/yank-indent-advice)
 (advice-add 'yank-pop :after #'my/yank-indent-advice)
 
-(use-package whitespace
-  :ensure nil
+(use-feature whitespace
   :hook (prog-mode . whitespace-mode)
   :custom
   (whitespace-style
@@ -493,23 +504,24 @@ other lines is left untouched."
 
 ;;; Windows
 
-(use-package window
-  :ensure nil
+(use-feature window
   :custom
   (display-buffer-alist
-   '(("\\*\\(Backtrace\\|Warnings\\|Compile-Log\\|Messages\\|Bookmark List\\|Occur\\|eldoc\\)\\*"
+   '(("\\`\\*\\(Warnings\\|Compile-Log\\)\\*\\'"
+      (display-buffer-no-window)
+      (allow-no-window . t))
+     ("\\*\\(Backtrace\\|Messages\\|Bookmark List\\|Occur\\|eldoc\\)\\*"
       (display-buffer-in-side-window)
       (window-height . 0.35)
       (side . bottom)
       (slot . 0))
-     ("\\*\\(Ibuffer\\)\\*"
+     ("\\*Ibuffer\\*"
       (display-buffer-in-side-window)
       (window-width . 100)
       (side . right)
       (slot . 1)))))
 
-(use-package windmove
-  :ensure nil
+(use-feature windmove
   :config
   (defvar-keymap my/window-map
     :repeat t
@@ -526,8 +538,7 @@ other lines is left untouched."
 
 ;;; Files
 
-(use-package dired
-  :ensure nil
+(use-feature dired
   :hook (dired-mode . dired-hide-details-mode)
   :custom
   (dired-listing-switches "-ahlv --group-directories-first")
@@ -544,6 +555,7 @@ other lines is left untouched."
   :ensure t
   :commands (trashed)
   :config
+  (setq trashed-action-confirmer 'y-or-n-p)
   (setq trashed-use-header-line t)
   (setq trashed-sort-key '("Date deleted" . t))
   (setq trashed-date-format "%Y-%m-%d %H:%M:%S"))
@@ -558,8 +570,7 @@ other lines is left untouched."
 
 ;;; Search
 
-(use-package isearch
-  :ensure nil
+(use-feature isearch
   :hook (isearch-mode . deactivate-mark)
   :custom
   (isearch-lazy-count t)
@@ -570,16 +581,14 @@ other lines is left untouched."
   (isearch-repeat-on-direction-change t)
   (isearch-wrap-pause 'no-ding))
 
-(use-package xref
-  :ensure nil
+(use-feature xref
   :custom
   (xref-search-program (if (executable-find "rg") 'ripgrep 'grep)))
 
 
 ;;; Project & Build
 
-(use-package project
-  :ensure nil
+(use-feature project
   :custom
   (project-vc-extra-root-markers '(".project" "Makefile" "package.json"))
   (project-compilation-buffer-name-function
@@ -595,8 +604,7 @@ other lines is left untouched."
      (project-eshell "Eshell" ?e)
      (project-kill-buffers "Kill buffers" ?k))))
 
-(use-package compile
-  :ensure nil
+(use-feature compile
   :custom
   (compilation-scroll-output 'first-error)
   (compilation-ask-about-save nil)
@@ -613,18 +621,15 @@ other lines is left untouched."
 
 ;;; Version Control
 
-(use-package diff
-  :ensure nil
+(use-feature diff
   :custom (diff-font-lock-syntax nil))
 
-(use-package ediff
-  :ensure nil
+(use-feature ediff
   :custom
   (ediff-split-window-function 'split-window-horizontally)
   (ediff-window-setup-function 'ediff-setup-windows-plain))
 
-(use-package vc
-  :ensure nil
+(use-feature vc
   :defer t
   :custom
   (vc-follow-symlinks t)
@@ -667,8 +672,7 @@ other lines is left untouched."
     (save-buffer)
     (my/magit-status)))
 
-(use-package emacs-solo-dired-gutter
-  :ensure nil
+(use-feature emacs-solo-dired-gutter
   :load-path "lisp")
 
 
@@ -688,8 +692,7 @@ other lines is left untouched."
   (add-to-list 'ghostel-eval-cmds
                '("magit-status-setup-buffer" magit-status-setup-buffer)))
 
-(use-package ghostel-project
-  :ensure nil
+(use-feature ghostel-project
   :bind (:map project-prefix-map
               ("m" . ghostel-project)
               ("M" . ghostel-project-list-buffers))
@@ -701,8 +704,7 @@ other lines is left untouched."
 
 ;;; Org
 
-(use-package org
-  :ensure nil
+(use-feature org
   :hook ((org-mode . visual-line-mode)
          (org-mode . org-indent-mode)
          (org-mode . (lambda () (company-mode -1)))
@@ -810,8 +812,14 @@ other lines is left untouched."
 
 ;;; Development
 
-(use-package eldoc
-  :ensure nil
+(use-feature prog-mode
+  :preface
+  (defun my/highlight-todos ()
+    (font-lock-add-keywords
+     nil '(("\\<\\(TODO\\|FIXME\\|HACK\\|XXX\\)\\>" 1 'warning prepend))))
+  :hook (prog-mode . my/highlight-todos))
+
+(use-feature eldoc
   :custom
   (eldoc-help-at-pt t)
   (eldoc-echo-area-prefer-doc-buffer t)
@@ -819,8 +827,7 @@ other lines is left untouched."
   (eldoc-documentation-strategy 'eldoc-documentation-compose)
   :init (global-eldoc-mode 1))
 
-(use-package emacs-solo-eldoc-box
-  :ensure nil
+(use-feature emacs-solo-eldoc-box
   :load-path "lisp")
 
 (defun my/flymake-toggle-eol ()
@@ -833,8 +840,7 @@ other lines is left untouched."
   (message "Flymake EOL diagnostics %s"
            (if flymake-show-diagnostics-at-end-of-line "enabled" "disabled")))
 
-(use-package flymake
-  :ensure nil
+(use-feature flymake
   :hook ((prog-mode . flymake-mode)
          (flymake-mode . (lambda ()
                            (remove-hook 'eldoc-documentation-functions
@@ -852,8 +858,7 @@ other lines is left untouched."
     "e" #'my/flymake-toggle-eol)
   (keymap-set flymake-mode-map "C-c 1" my/flymake-map))
 
-(use-package eglot
-  :ensure nil
+(use-feature eglot
   :bind (("C-c l" . eglot)
          (:map eglot-mode-map
                ("C-c l r" . eglot-rename)
@@ -911,14 +916,14 @@ other lines is left untouched."
   (add-to-list 'imenu-generic-expression
                '("Sections" "^;;;+\\s-*\\(.+\\)$" 1))
   (add-to-list 'imenu-generic-expression
-               '("Packages" "^\\s-*(use-package\\s-+\\(\\(?:\\sw\\|\\s_\\)+\\)" 1)))
+               '("Packages" "^\\s-*(use-\\(?:package\\|feature\\)\\s-+\\(\\(?:\\sw\\|\\s_\\)+\\)" 1)))
 
 (add-hook 'emacs-lisp-mode-hook #'my/elisp-imenu-setup)
 
 
 ;;; CC
 
-(defun my/mark-function-body ()
+(defun my/mark-cc-function-body ()
   "Mark the body of the function at point."
   (interactive)
   (beginning-of-defun)
@@ -931,13 +936,12 @@ other lines is left untouched."
       (push-mark start nil t)
       (setq deactivate-mark nil))))
 
-(use-package cc-mode
-  :ensure nil
+(use-feature cc-mode
   :custom
   (c-default-style '((java-mode . "java")
                      (awk-mode . "awk")
                      (other . "k&r")))
-  :bind (:map c-mode-base-map ("C-c m b" . my/mark-function-body)))
+  :bind (:map c-mode-base-map ("C-c m b" . my/mark-cc-function-body)))
 
 (defun my/enable-tabs ()
   (setq-local indent-tabs-mode t))
@@ -947,8 +951,7 @@ other lines is left untouched."
 
 ;;; Java
 
-(use-package better-jdtls-eglot-code-actions
-  :ensure nil
+(use-feature better-jdtls-eglot-code-actions
   :load-path "lisp")
 
 (use-package java-kit
@@ -1006,8 +1009,7 @@ other lines is left untouched."
   (dolist (mode '(js-ts-mode tsx-ts-mode))
     (add-to-list 'emmet-jsx-major-modes mode)))
 
-(use-package sgml-mode
-  :ensure nil
+(use-feature sgml-mode
   :hook ((sgml-mode web-mode js-ts-mode tsx-ts-mode nxml-mode) . sgml-electric-tag-pair-mode))
 
 (use-package rainbow-mode
@@ -1023,7 +1025,7 @@ other lines is left untouched."
   (eglot-typescript-preset-css-lsp-server 'rass))
 
 ;; html + tailwindcss
-(with-eval-after-load 'eglot
+(after eglot
   (put 'web-mode 'eglot-language-id "html")
   (put 'mhtml-mode 'eglot-language-id "html")
   (add-to-list 'eglot-server-programs
@@ -1037,8 +1039,7 @@ other lines is left untouched."
 
 ;;; XML
 
-(use-package nxml-mode
-  :ensure nil
+(use-feature nxml-mode
   :custom
   (nxml-slash-auto-complete-flag t)
   (nxml-auto-insert-xml-declaration-flag t))
