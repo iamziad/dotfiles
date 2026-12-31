@@ -17,7 +17,7 @@ opacity = 1.0
 history = 5000
 
 [font]
-size = 14
+size = 15
 
 [font.normal]
 family = "Iosevka"

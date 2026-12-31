@@ -96,8 +96,6 @@
    ("C-c j" . jump-to-register)
    ("C-c f" . find-file-at-point)
    ("C-c b" . view-buffer-other-window)
-   ("M-F"   . forward-to-word)
-   ("M-B"   . backward-to-word)
    ("C-c ;" . kmacro-start-macro-or-insert-counter)
    ("C-c '"  . kmacro-end-or-call-macro))
   :bind*
@@ -675,6 +673,19 @@ other lines is left untouched."
 (use-feature emacs-solo-dired-gutter
   :load-path "lisp")
 
+(defun my/open-git-remote ()
+  "Open the origin remote of the current repo in the browser."
+  (interactive)
+  (unless (locate-dominating-file default-directory ".git")
+    (user-error "Not in a git repo"))
+  (let* ((url (condition-case nil
+                  (car (process-lines "git" "remote" "get-url" "origin"))
+                (error (user-error "No origin remote"))))
+         (url (replace-regexp-in-string
+               "\\`\\(?:ssh://\\)?git@\\([^:/]+\\)[:/]" "https://\\1/" url))
+         (url (replace-regexp-in-string "\\.git/?\\'" "" url)))
+    (browse-url url)))
+
 
 ;;; Terminal
 
@@ -746,16 +757,6 @@ other lines is left untouched."
 (use-package anki-editor
   :ensure t
   :after org)
-
-(use-package verb
-  :ensure t
-  :after org
-  :custom (verb-json-use-mode 'json-ts-mode)
-  :config
-  (setq org-use-property-inheritance t)
-  (keymap-set org-mode-map "C-c C-r" verb-command-map)
-  (keymap-set verb-response-body-mode-map "q"
-              (lambda () (interactive) (quit-window t))))
 
 (defun my/org-paste-image ()
   "Save the clipboard image to <root>/images and insert an org link."
@@ -909,6 +910,22 @@ other lines is left untouched."
   ("C-c =" . format-all-region-or-buffer))
 
 
+;;; HTTP
+
+(use-package verb
+  :ensure t
+  :after org
+  :custom (verb-json-use-mode 'json-ts-mode)
+  :config
+  (setq org-use-property-inheritance t)
+  (keymap-set org-mode-map "C-c C-r" verb-command-map)
+  (keymap-set verb-response-body-mode-map "q"
+              (lambda () (interactive) (quit-window t))))
+
+(use-package know-your-http-well
+  :ensure t)
+
+
 ;;; Emacs Lisp
 
 (defun my/elisp-imenu-setup ()
@@ -1032,9 +1049,6 @@ other lines is left untouched."
                '((mhtml-mode html-mode web-mode html-ts-mode sgml-mode)
                  "rass" "--" "vscode-html-language-server" "--stdio"
                  "--" "tailwindcss-language-server" "--stdio")))
-
-(use-package know-your-http-well
-  :ensure t)
 
 
 ;;; XML
